@@ -985,3 +985,30 @@ button.fx-row:active { background: #f7f7f9; }
 .fx-addic { color: var(--theme-color, #4f46e5); }
 .fx-cktx { flex: 1; min-width: 0; padding: 14px 0; font-size: 15px; line-height: 1.35; color: #27272a; overflow-wrap: anywhere; }
 .fx-cktx.done { color: #a1a1aa; text-decoration: line-through; }
+
+/* ========================================================================
+   V40.52.0 — "QUANTO TEMPO?" (a tarefa das Listas vai pra mão sem duração; tocar num horário abre a folha de baixo
+   com os tempos em grade: 3 por linha, cada um com o que acontece: "até 10:30", "↓ empurra 2" ou "não cabe").
+   ======================================================================== */
+.fx-psub { flex: none; margin: -4px 4px 12px; font-size: 13px; font-weight: 600; color: #71717a; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.fx-dgrid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; padding: 2px 0 6px; min-height: 0; overflow-y: auto; overscroll-behavior: contain; }
+.fx-dopt { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px; min-height: 64px; padding: 8px 4px; border-radius: 14px; background: #f4f5f7; border: 1.5px solid transparent; transition: transform .12s, background-color .12s; }
+.fx-dopt b { font-size: 16px; font-weight: 700; color: #18181b; line-height: 1.1; }
+.fx-dopt span { font-size: 11.5px; font-weight: 600; color: #71717a; line-height: 1.1; white-space: nowrap; }
+.fx-dopt.ok span { color: var(--theme-color, #4f46e5); }
+.fx-dopt.push { background: #fffbeb; border-color: #fde68a; }
+.fx-dopt.push span { color: #b45309; }
+.fx-dopt.nao { background: #f7f7f8; }
+.fx-dopt.nao b, .fx-dopt.nao span { color: #b4b4bb; }
+.fx-dopt:not(.nao):active { transform: scale(.97); background: #e9ebef; }
+.fx-dopt.push:active { background: #fef3c7; }
+/* V40.52.0: NOTAS nas Fichas (a da tarefa das Listas e o Editar do bloco): uma linha por nota, com o nome cortado no fim */
+.fx-nt { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.fx-none { padding: 14px 14px 6px; font-size: 13.5px; color: #a1a1aa; }
+.bl-card-sub .ph-note-pencil { font-size: 12px; vertical-align: -1px; }
+/* V40.52.0: ARRASTAR OS ITENS DO CHECKLIST (Rotinas, Ficha da tarefa, cartão da sublista): a alcinha ⋮⋮ na frente */
+.fx-grip { flex: none; width: 22px; margin: 0 -6px 0 -8px; align-self: stretch; display: inline-flex; align-items: center; justify-content: center; font-size: 17px; color: #c4c4cc; touch-action: none; cursor: grab; -webkit-user-select: none; user-select: none; -webkit-tap-highlight-color: transparent; }
+.fx-grip:active { color: var(--theme-color, #4f46e5); cursor: grabbing; }
+.fx-ckbox-drag .fx-ckrow { transition: transform .16s ease; }
+.fx-ckbox-drag .fx-ckrow.fx-ckdrag { transition: none; position: relative; z-index: 5; background: #fff; border-radius: 12px; box-shadow: 0 10px 24px -10px rgba(0, 0, 0, .35); }
+.fx-ckbox-drag .fx-ckrow.fx-ckdrag .fx-grip { color: var(--theme-color, #4f46e5); }

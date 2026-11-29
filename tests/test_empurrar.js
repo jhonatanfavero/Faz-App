@@ -186,8 +186,16 @@ const R = (id, start, dur) => ({ id, start, dur });
   const corig = J(cloud(D1));
   ok(corig === J(['A 480+60', 'B 540+30', 'C 570+30', 'D 620+40', 'E 690+30']), 'o dia 10/12 chegou na nuvem como no celular');
 
+  // V40.52.0: a mão do cartão vai sem duração ("Quanto tempo?" no clique). Aqui a tarefa vai pra mão com 30 min pelo
+  // Agendar do cartão (Duração 30 + "Escolher na Agenda"), que é o jeito de levar já com o tempo escolhido
+  const hand30 = async (id) => {
+    click(pd.querySelector(`.card[data-id="${id}"]`)); await sleep(30);
+    click(Q('f-schedule')); await sleep(20);
+    const sd = Q('f-sched-dur'); sd.value = '30'; sd.dispatchEvent(new pw.Event('change', { bubbles: true }));
+    click(Q('f-sched-hand')); await sleep(30);
+  };
   // C1) Semana com a tarefa na mão
-  click(pd.querySelector(`[data-hand="${T30}"]`));
+  await hand30(T30);
   await waitFor(() => pd.querySelector('#ag-cols .ag-gap'), 4000);
   for (let i = 0; i < 3; i++) { click(Q('ag-next')); await sleep(30); }
   const col = () => [...pd.querySelectorAll(`#ag-cols .ag-list[data-day="${D1}"] .ag-gap`)].map((g) => txt(g) + (g.dataset.push ? ' [' + g.dataset.push + ']' : ''));
@@ -206,7 +214,7 @@ const R = (id, start, dur) => ({ id, start, dur });
 
   // C2) visão Dia: o "↓" e o clique num vago curto
   click(Q('tab-listas')); await sleep(40);
-  click(pd.querySelector(`[data-hand="${T30b}"]`));
+  await hand30(T30b);
   await waitFor(() => pd.querySelector('#ag-cols .ag-gap'), 4000);
   if (!pd.querySelector(`#ag-cols .ag-day-btn[data-day="${D1}"]`)) { click(Q('ag-today')); await sleep(30); for (let i = 0; i < 3; i++) { click(Q('ag-next')); await sleep(30); } }
   click(pd.querySelector(`#ag-cols .ag-day-btn[data-day="${D1}"]`)); await sleep(60);

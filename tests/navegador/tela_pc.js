@@ -315,16 +315,13 @@ const hhmm = (m) => String(Math.floor(m / 60)).padStart(2, '0') + ':' + String(m
   ok(S4.z === '4 dias' && S4.inteiros === 4 && S4.w > 300, `+ 3 vezes: "4 dias" de ${S4.w} px por tela`);
   await foto(p, 'pc-semana-4-dias.png');
   await p.evaluate(() => { if (document.activeElement) document.activeElement.blur(); });
+  // V40.52.0: a Semana são os 4 dias da janela (sem rolar pro lado); a seta → anda os 4
   await p.keyboard.press('ArrowRight'); await p.waitForTimeout(500);
   const sr1 = await medeSemana();
-  await p.keyboard.press('ArrowRight'); await p.keyboard.press('ArrowRight'); await p.waitForTimeout(700); // 7 dias, 4 na tela: 3 passos até o fim
-  const sr3 = await medeSemana();
-  await p.keyboard.press('ArrowRight'); await p.waitForTimeout(400);
-  const sr4 = await medeSemana();
-  ok(sr1.rol > 250 && sr1.rotulo === S4.rotulo && sr3.rol >= sr3.max - 2 && sr3.rotulo === S4.rotulo && sr4.rotulo !== S4.rotulo && sr4.rol <= 2, `→ anda um dia por vez (${sr1.rol} px); no fim da tela passa pra semana seguinte (${sr4.rotulo}) e volta pro começo`);
+  ok(S4.rotulo === '16 a 19 de nov' && sr1.rotulo === '20 a 23 de nov' && sr1.rol <= 2 && sr1.max <= 2 && sr1.inteiros === 4, `→ anda os 4 dias da tela (${S4.rotulo} → ${sr1.rotulo}), sem rolar pro lado`);
   await p.keyboard.press('ArrowLeft'); await p.waitForTimeout(400);
   const sl = await medeSemana();
-  ok(sl.rotulo === S4.rotulo && sl.rol >= sl.max - 2, '← no começo volta pra semana anterior, já no fim dela');
+  ok(sl.rotulo === S4.rotulo, '← volta os 4 (' + sl.rotulo + ')');
   await p.locator('#ag-today').click(); await p.waitForTimeout(150);
   await p.evaluate(() => { document.getElementById('ag-week').scrollLeft = 0; });
   dia = await blocos('2026-11-17');
@@ -347,7 +344,7 @@ const hhmm = (m) => String(Math.floor(m / 60)).padStart(2, '0') + ':' + String(m
   await p.locator('#tab-agenda').click(); await p.locator('#zoom-reset').click();
   await p.setViewportSize({ width: 1100, height: 900 }); await p.waitForTimeout(300);
   const SE = await medeSemana();
-  ok(SE.z === '6 dias' && SE.inteiros === 6, `tela estreita (1100 px): mostra os ${SE.inteiros} dias que cabem inteiros (o resto, rolando pro lado)`);
+  ok(SE.z === '6 dias' && SE.inteiros === 6 && SE.max <= 2, `tela estreita (1100 px): a Semana fica com os ${SE.inteiros} dias que cabem inteiros (V40.52.0: sem rolar pro lado)`);
   await p.setViewportSize({ width: 1440, height: 900 }); await p.waitForTimeout(300);
   ok((await medeSemana()).z === '7 dias', 'janela larga de novo: volta aos 7 dias');
   await p.locator('#tab-listas').click(); await p.waitForTimeout(200);
@@ -747,8 +744,8 @@ const hhmm = (m) => String(Math.floor(m / 60)).padStart(2, '0') + ':' + String(m
   await p.locator('#ag-cols .ag-day-btn[data-day="2026-11-16"]').click(); await p.waitForTimeout(250);
   for (let i = 0; i < 5; i++) { await p.locator('#ag-next').click(); await p.waitForTimeout(80); }
   await p.locator('.ag-view[data-view="week"]').click(); await p.waitForTimeout(350);
-  const vis = await p.evaluate(() => { const l = document.querySelector('#ag-cols .ag-list[data-day="2026-11-21"]').parentNode.getBoundingClientRect(), v = document.getElementById('ag-week').getBoundingClientRect(); return { dentro: l.left >= v.left - 1 && l.right <= v.right + 1, primeiro: document.querySelector('#ag-cols .ag-list').dataset.day }; });
-  ok(vis.primeiro === '2026-11-16' && vis.dentro, 'com ' + nDias + ' por tela: abriu o sábado 21 no Dia e voltou pra Semana (segunda 16 a domingo 22) com o sábado à vista');
+  const vis = await p.evaluate(() => { const l = document.querySelector('#ag-cols .ag-list[data-day="2026-11-21"]').parentNode.getBoundingClientRect(), v = document.getElementById('ag-week').getBoundingClientRect(); return { dentro: l.left >= v.left - 1 && l.right <= v.right + 1, primeiro: document.querySelector('#ag-cols .ag-list').dataset.day, n: document.querySelectorAll('#ag-cols .ag-list').length }; });
+  ok(vis.primeiro === '2026-11-21' && vis.dentro && vis.n === 3, 'com ' + nDias + ' por tela: abriu o sábado 21 no Dia e voltou pra Semana: os 3 dias a partir dele (V40.52.0), o sábado à vista');
   await foto(p, 'pc-semana-zoom-sabado.png');
   await p.evaluate(() => document.getElementById('zoom-reset').click()); await p.waitForTimeout(200);
   }
@@ -928,7 +925,7 @@ const hhmm = (m) => String(Math.floor(m / 60)).padStart(2, '0') + ':' + String(m
   await p.keyboard.press('Escape'); await p.waitForTimeout(200);
   ok(await p.evaluate(() => document.getElementById('modal-task').classList.contains('hidden') && !document.getElementById('ag-sres').classList.contains('hidden')), 'Esc fecha o bloco e a busca continua aberta');
   await p.locator('#ag-sres .ag-sres-row').nth(2).click(); await p.waitForTimeout(300);
-  ok(await p.evaluate(() => !document.getElementById('modal-task').classList.contains('hidden') && document.getElementById('f-title').value === 'Reunião com Lucas' && /9 a 15 de nov/.test(document.getElementById('ag-label').textContent)), 'clique (mouse de verdade) num de outra semana: abre o bloco e a Agenda vai pra semana dele');
+  ok(await p.evaluate(() => !document.getElementById('modal-task').classList.contains('hidden') && document.getElementById('f-title').value === 'Reunião com Lucas' && /10 a 16 de nov/.test(document.getElementById('ag-label').textContent)), 'clique (mouse de verdade) num de outra semana: abre o bloco e a Agenda vai até ele (a Semana a partir do dia dele, 10/11)');
   await p.keyboard.press('Escape'); await p.waitForTimeout(150);
   await p.locator('#ag-sres .ag-sres-day[data-sday="2026-11-21"]').click(); await p.waitForTimeout(300);
   ok(await p.evaluate(() => document.getElementById('ag-sres').classList.contains('hidden') && document.querySelector('.ag-view[data-view="day"]').classList.contains('on') && /21 de novembro/.test(document.getElementById('ag-label').textContent)), '"Ver o dia": abre o sábado 21 na visão Dia');
@@ -1114,6 +1111,8 @@ const hhmm = (m) => String(Math.floor(m / 60)).padStart(2, '0') + ':' + String(m
   console.log('\nAC) "Colocar às" e "Soltar às" pelos Períodos (V40.43.0):');
   // a conta tem os 4 padrão + Madrugada (00:00 às 06:30, da parte AA); o dia vai das 07:00 às 24:00
   await p.setViewportSize({ width: 1440, height: 900 }); await p.waitForTimeout(150);
+  // V40.52.0: a mão do cartão vai sem duração: clicar num horário abre o "Quanto tempo?"; aqui, 30 min
+  const escolhe = async (m) => { await p.waitForSelector('#ag-dur-pop:not(.hidden)', { timeout: 3000 }); await p.locator(`#ag-dur-grid [data-dur="${m}"]`).click(); await p.waitForTimeout(700); };
   const naMao = async () => {
     await p.locator('#tab-listas').click(); await p.waitForTimeout(250);
     const c = p.locator('section.col .card').first();
@@ -1133,7 +1132,7 @@ const hhmm = (m) => String(Math.floor(m / 60)).padStart(2, '0') + ':' + String(m
   ok(new Set(bts.map((b) => b.bg)).size === 5 && bts[0].bg === bts[5].bg, 'cada parte do dia com a sua cor (as duas pontas fora de período, em cinza)');
   ok(bts.every((b) => b.dentro) && bts.filter((b) => b.per && b.per !== 'Livre').every((b) => b.linhas === 1), 'tudo dentro da coluna, e o nome do período nunca quebra no meio ("Meio-dia" inteiro)');
   await foto(p, 'pc-periodos-semana-mao.png');
-  await p.locator(`#ag-cols .ag-list[data-day="${livre}"] .ag-gap[data-per-name="Tarde"]`).click(); await p.waitForTimeout(700);
+  await p.locator(`#ag-cols .ag-list[data-day="${livre}"] .ag-gap[data-per-name="Tarde"]`).click(); await escolhe(30);
   const pos = await blocos(livre);
   ok(pos.length === 1 && pos[0].st === 780, 'clique de verdade em "Colocar às 13:00 Tarde": foi pras 13:00');
   // arrastar esse bloco com o mouse: um "Soltar às" por período em cada dia
@@ -1164,7 +1163,7 @@ const hhmm = (m) => String(Math.floor(m / 60)).padStart(2, '0') + ':' + String(m
   ok(!!fx && fx.chips.map((c) => c.t).join(' | ') === 'Livre07:00 | Manhã08:00 | Meio-dia12:00 | Tarde13:00 | Noite18:00 | Livre22:00' && fx.chips.every((c) => c.dentro),
     'visão Dia compactada, tarefa na mão: as 6 partes cabem dentro da faixa (' + (fx ? fx.chips.map((c) => c.t).join(', ') : '-') + ')');
   await foto(p, 'pc-periodos-dia-faixa.png');
-  await p.locator('#ag-timeline .ag-pchip[data-per-name="Manhã"]').click(); await p.waitForTimeout(700);
+  await p.locator('#ag-timeline .ag-pchip[data-per-name="Manhã"]').click(); await escolhe(30);
   const nd = await blocos(livre);
   ok(nd.length === 1 && nd[0].st === 480, 'clique na parte "Manhã" da faixa: às 08:00');
   if (!jaCompacto) { await p.locator('#ag-compact').click(); await p.waitForTimeout(200); }
@@ -1184,14 +1183,18 @@ const hhmm = (m) => String(Math.floor(m / 60)).padStart(2, '0') + ':' + String(m
   await p.locator('.ag-view[data-view="week"]').click(); await p.waitForTimeout(150);
   await p.locator('#ag-today').click(); await p.waitForTimeout(150);
   for (let i = 0; i < 2; i++) { await p.locator('#ag-next').click(); await p.waitForTimeout(250); }
-  const dur = await p.evaluate(() => { const m = /(\d+)m/.exec(document.getElementById('ag-place-meta').textContent) || /(\d+)h/.exec(document.getElementById('ag-place-meta').textContent); return m ? Number(m[1]) * (/h/.test(m[0]) ? 60 : 1) : 0; });
+  const dur = 30; // V40.52.0: escolhido no "Quanto tempo?" (a tarefa vai pra mão sem duração)
+  ok(/o tempo você escolhe ao clicar no horário/.test(await p.evaluate(() => document.getElementById('ag-place-meta').textContent)), 'a faixa da mão: "o tempo você escolhe ao clicar no horário"');
   const bt = await p.evaluate((de) => [...document.querySelectorAll(`#ag-cols .ag-list[data-day="${de}"] .ag-push`)].map((b) => {
     const r = b.getBoundingClientRect(), col = b.closest('section').getBoundingClientRect();
     return { st: b.dataset.gapStart, n: b.dataset.push, t: b.textContent.replace(/\s+/g, ' ').trim(), linhas: Math.round(r.height), dentro: r.left >= col.left && r.right <= col.right };
   }), DE);
   ok(bt.map((b) => b.st).join() === '570,600' && bt.every((b) => b.dentro && b.linhas <= 26), 'Semana, tarefa de ' + dur + ' min na mão: "Encaixar às" nas emendas 09:30 e 10:00, numa linha só e dentro da coluna: ' + bt.map((b) => b.t + ' [' + b.n + ']').join(' | '));
   await foto(p, 'pc-encaixar-semana.png');
-  await p.locator(`#ag-cols .ag-list[data-day="${DE}"] .ag-push[data-gap-start="570"]`).click(); await p.waitForTimeout(800);
+  await p.locator(`#ag-cols .ag-list[data-day="${DE}"] .ag-push[data-gap-start="570"]`).click();
+  await p.waitForSelector('#ag-dur-pop:not(.hidden)', { timeout: 3000 });
+  ok(await p.evaluate(() => [...document.querySelectorAll('#ag-dur-grid .ag-dur-opt')].every((b) => b.classList.contains('push'))), 'no "Encaixar às 09:30" (entre blocos colados), todo tempo do popover empurra os de baixo');
+  await p.locator('#ag-dur-grid [data-dur="30"]').click(); await p.waitForTimeout(800);
   const dp = await blocos(DE);
   ok(dp.length === 5 && dp[1].st === 570 && dp[1].dur === dur && dp[2].st === 570 + dur && dp[3].st === Math.max(600, 570 + dur + 30) && dp[4].st === 720 && /desce/.test(await aviso()),
     'clique de verdade no "Encaixar às 09:30": a tarefa entra às 09:30 e os de baixo descem só o necessário | "' + (await aviso()) + '"');
@@ -1313,7 +1316,7 @@ const hhmm = (m) => String(Math.floor(m / 60)).padStart(2, '0') + ':' + String(m
   await foto(p, 'pc-agenda-calendario-semana.png');
   await p.locator('#cal-pop [data-cal-nav="1"]').click(); await p.waitForTimeout(150);
   await p.locator('#cal-pop [data-cal-day="2026-12-10"]').click(); await p.waitForTimeout(300);
-  ok(await p.evaluate(() => document.getElementById('cal-pop').classList.contains('hidden') && document.getElementById('ag-label').textContent === '7 a 13 de dez'), 'escolher o 10/12: a Agenda vai pra semana dele (7 a 13 de dez)');
+  ok(await p.evaluate(() => document.getElementById('cal-pop').classList.contains('hidden') && document.getElementById('ag-label').textContent === '10 a 16 de dez'), 'escolher o 10/12: a Agenda vai pra ele (V40.52.0: os 7 dias a partir dele, 10 a 16 de dez)');
   await p.evaluate(() => document.querySelector('.ag-view[data-view="day"]').click()); await p.waitForTimeout(300);
   await p.locator('#ag-cal-btn').click(); await p.waitForTimeout(250);
   ok(await p.evaluate(() => { const c = document.querySelector('#cal-pop [aria-current="date"]'); return !!c && c.dataset.calDay === '2026-12-10' && !document.querySelector('#cal-pop .cal-band'); }), 'Dia: o dia aberto cheio no calendário (sem faixa)');

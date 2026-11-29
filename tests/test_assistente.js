@@ -79,7 +79,7 @@ const base = () => ({
   r = A.reply('notas', s);
   ok(r.text === 'Você tem 2 notas. As mais recentes:' && r.items[0].label === 'Ideias' && r.items[0].sub === 'editada hoje · Fazer app de metas com estrelas' && r.items[1].label === 'Comprar pão' && r.items[1].sub === 'editada em sexta, 13/11', '"Notas recentes": título (ou o começo do texto) e quando foi editada');
   r = A.reply('listas', s);
-  ok(r.text === 'Você tem 3 tarefas nas Listas (1h 45m de trabalho).' && r.items.map((i) => i.label + ' ' + i.sub).join('|') === 'Projetos 2 tarefas · 45m|Pessoal 1 tarefa · 1h', '"O que tem nas listas?": por lista, na ordem delas');
+  ok(r.text === 'Você tem 3 tarefas nas Listas.' && r.items.map((i) => i.label + ' ' + i.sub).join('|') === 'Projetos 2 tarefas|Pessoal 1 tarefa', '"O que tem nas listas?": por lista, na ordem delas (V40.52.0: sem as horas, as tarefas não têm mais duração)');
   const vazio = { now: new Date(NOW), hours: [7, 24], blocks: [], tasks: [], routines: [], notes: [], expenses: [] };
   ok(['dia', 'agora', 'amanha', 'semana', 'atrasado', 'contas', 'rotinas', 'notas', 'listas', 'metas', 'ajuda'].every((i) => { const x = A.reply(i, vazio); return x.text && Array.isArray(x.items); }), 'sem nenhum dado, toda pergunta tem resposta (nada quebra)');
   ok(A.reply('rotinas', vazio).text.startsWith('Você ainda não tem rotinas.') && A.reply('contas', vazio).text === 'Você não tem despesas em novembro.', '...e as respostas explicam o que fazer');

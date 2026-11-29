@@ -29,7 +29,7 @@ async function waitFor(fn, ms = 8000) { const t0 = Date.now(); while (Date.now()
   const X = cols[2]; // uma lista que não é a primeira
   const taskIn = (colId) => J(`backlogDb.find((t) => getItemColumn(t) === ${JSON.stringify(colId)}) || null`);
   const blockOf = (title, ds) => J(`db.find((b) => b.title === ${JSON.stringify(title)} && b.date === ${JSON.stringify(ds)}) || null`);
-  const gapClick = () => { const g = [...d.querySelectorAll('#blocks-container .block-item')].find((e) => e.classList.contains('bg-hatched')); g.click(); };
+  const gapClick = () => { const g = [...d.querySelectorAll('#blocks-container .block-item')].find((e) => e.classList.contains('bg-hatched')); g.click(); const o = d.querySelector('#fx-pick-list [data-fx-k="30"]'); if (o) o.click(); }; // V40.52.0: e o "Quanto tempo?" (30 min)
   const backToList = (id) => { ev(`deletingTaskId = ${JSON.stringify(id)}`); w.moveToBacklog(); };
   const lastTask = () => J('backlogDb[backlogDb.length - 1]');
 
@@ -167,6 +167,7 @@ async function waitFor(fn, ms = 8000) { const t0 = Date.now(); while (Date.now()
   click(pd.querySelector('.card[data-id="' + ptask.id + '"] [data-hand]'));
   ok(visible('ag-place'), '(a tarefa está na mão)');
   click(pd.querySelector('#ag-cols [data-gap-day="2026-11-18"]'));
+  await waitFor(() => !P('ag-dur-pop').classList.contains('hidden')); click(pd.querySelector('#ag-dur-grid [data-dur="30"]')); // V40.52.0: "Quanto tempo?"
   await waitFor(() => rows('blocos').some((b) => b.title === ptask.title && b.date === '2026-11-18')); await settle();
   const pb = rows('blocos').find((b) => b.title === ptask.title && b.date === '2026-11-18');
   ok(pb && pb.column_id === PX.id, 'agendou pela mão: o bloco grava a lista de origem (column_id)');
@@ -184,7 +185,7 @@ async function waitFor(fn, ms = 8000) { const t0 = Date.now(); while (Date.now()
   click(pd.querySelector('.card[data-id="' + pback.id + '"]')); await sleep(30);
   change(P('f-col'), PZ.id);
   click(P('f-schedule')); await sleep(20);
-  change(P('f-sched-date'), '2026-11-19'); change(P('f-sched-time'), '09:00');
+  change(P('f-sched-date'), '2026-11-19'); change(P('f-sched-time'), '09:00'); change(P('f-sched-dur'), '30'); // V40.52.0
   click(P('f-sched-ok'));
   await waitFor(() => rows('blocos').some((b) => b.title === ptask.title && b.date === '2026-11-19')); await settle();
   const pb2 = rows('blocos').find((b) => b.title === ptask.title && b.date === '2026-11-19');

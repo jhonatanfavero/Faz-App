@@ -143,13 +143,15 @@ server.storedSession = { access_token: 'tok', user: { id: UID, email: 'pessoa@te
   // tarefa na mão: a faixa coloca a tarefa no começo do vago
   click($('tab-listas'));
   const t0 = d.querySelector('#columns [data-hand]');
-  const taskId = t0.dataset.hand, dur = server.get('tarefas', UID, taskId).duration;
+  const taskId = t0.dataset.hand, dur = 45; // V40.52.0: a tarefa vai pra mão sem duração; o "Quanto tempo?" pergunta
   click(t0);
   await waitFor(() => visible('agenda') && visible('ag-place'));
   const handStrip = [...d.querySelectorAll('#ag-timeline .ag-cgap')].find((s) => s.dataset.cgap === '810');
   ok(visible('ag-place') && handStrip && handStrip.title === 'Colocar a tarefa às 13:30', 'com a tarefa na mão, a faixa diz "Colocar a tarefa às 13:30"');
   click(handStrip);
-  ok(await waitFor(() => server.alive('blocos', UID).some((b) => b.date === DAY && b.start_min === 810 && b.duration === dur)), 'clicar coloca a tarefa às 13:30');
+  await waitFor(() => visible('ag-dur-pop'));
+  click(d.querySelector('#ag-dur-grid [data-dur="45"]'));
+  ok(await waitFor(() => server.alive('blocos', UID).some((b) => b.date === DAY && b.start_min === 810 && b.duration === dur)), 'clicar coloca a tarefa às 13:30 (com os 45 min escolhidos no "Quanto tempo?")');
   click($('ag-compact'));
   ok(!d.querySelector('.ag-cgap') && parseFloat($('ag-timeline').style.height) === fullH && w.localStorage.getItem('faz_pc_ag_compact') === '0', '"Mostrar vagos" volta o dia inteiro');
   ok(errors.length === 0, 'nenhum erro de página' + (errors.length ? ': ' + errors[0].slice(0, 300) : ''));

@@ -2,7 +2,7 @@
 const clone = (v) => (v === undefined ? undefined : JSON.parse(JSON.stringify(v)));
 
 const COLUMNS = {
-  tarefas: ['user_id', 'id', 'column_id', 'title', 'duration', 'tag_id', 'microblocks', 'position', 'color', 'archived', 'goal_id', 'deleted', 'updated_at'], // V40.34.0: + goal_id
+  tarefas: ['user_id', 'id', 'column_id', 'title', 'duration', 'tag_id', 'microblocks', 'position', 'color', 'archived', 'goal_id', 'linked_note_ids', 'deleted', 'updated_at'], // V40.34.0: + goal_id; V40.52.0: + linked_note_ids
   blocos: ['user_id', 'id', 'date', 'start_min', 'duration', 'title', 'type', 'theme', 'tag_id', 'microblocks', 'completed', 'was_delayed', 'linked_note_ids', 'color', 'archived', 'cards', 'goal_id', 'column_id', 'deleted', 'updated_at'], // V40.24.0: + cards (sublista); V40.34.0: + goal_id; V40.38.0: + column_id
   listas: ['user_id', 'id', 'name', 'is_default', 'position', 'created_ms', 'quadro_id', 'deleted', 'updated_at'], // V40.47.0: + quadro_id
   tags: ['user_id', 'id', 'name', 'color', 'position', 'deleted', 'updated_at'],
@@ -21,7 +21,7 @@ const COLUMNS = {
   quadros_membros: ['quadro', 'membro', 'email', 'papel', 'created_at'],
 };
 const DEFAULTS = {
-  tarefas: { column_id: 'col_geral', title: '', duration: 30, tag_id: null, microblocks: [], position: 0, color: null, archived: false, goal_id: null, deleted: false },
+  tarefas: { column_id: 'col_geral', title: '', duration: 30, tag_id: null, microblocks: [], position: 0, color: null, archived: false, goal_id: null, linked_note_ids: [], deleted: false },
   blocos: { title: '', type: 'focus', theme: 'focus', tag_id: null, microblocks: [], completed: false, was_delayed: false, linked_note_ids: [], color: null, archived: false, cards: null, goal_id: null, column_id: null, deleted: false },
   listas: { name: '', is_default: false, position: 0, created_ms: null, quadro_id: null, deleted: false },
   tags: { name: '', color: '#a1a1aa', position: 0, deleted: false },
@@ -127,6 +127,7 @@ function check(table, r) { // mesmas CHECKs da migration
     if ('title' in r && (typeof r.title !== 'string' || r.title.length > 2000)) return bad('title');
     if ('duration' in r && (!Number.isInteger(r.duration) || r.duration < 0 || r.duration > 1440)) return bad('duration');
     if ('microblocks' in r && !Array.isArray(r.microblocks)) return bad('microblocks');
+    if ('linked_note_ids' in r && !Array.isArray(r.linked_note_ids)) return bad('linked_note_ids'); // V40.52.0 (o CHECK da nuvem: jsonb array)
     if ('column_id' in r && (typeof r.column_id !== 'string' || !r.column_id.length || r.column_id.length > 64)) return bad('column_id');
     if ('tag_id' in r && r.tag_id !== null && (typeof r.tag_id !== 'string' || r.tag_id.length > 64)) return bad('tag_id');
   }

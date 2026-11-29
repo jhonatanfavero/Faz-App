@@ -373,6 +373,26 @@
     /* a lista presa na linha (Tag, Cor) e o ⋯: por cima de tudo, como o calendário */
     .fx-pop { position: fixed; z-index: 80; width: 264px; max-height: min(360px, calc(100vh - 24px)); overflow-y: auto; padding: 6px; background: #fff; border: 1px solid #e4e4e7; border-radius: 14px; box-shadow: 0 18px 40px -14px rgba(0,0,0,.3); }
     .fx-pop.menu { width: 220px; }
+    /* V40.52.0: a alcinha ⋮⋮ dos itens do checklist (arrastar muda a ordem) */
+    .fx-grip { flex: none; width: 20px; margin: 0 -6px 0 -8px; align-self: stretch; display: inline-flex; align-items: center; justify-content: center; font-size: 16px; color: #c4c4cc; touch-action: none; cursor: grab; user-select: none; }
+    .fx-grip:hover { color: #71717a; }
+    .fx-ckbox-drag .fx-ckrow { transition: transform .16s ease; }
+    .fx-ckbox-drag .fx-ckrow.fx-ckdrag { transition: none; position: relative; z-index: 5; background: #fff; border-radius: 12px; box-shadow: 0 10px 24px -10px rgba(0,0,0,.35); cursor: grabbing; }
+    .fx-ckbox-drag .fx-ckrow.fx-ckdrag .fx-grip { color: var(--focus); }
+    /* V40.52.0: o "Quanto tempo?" da tarefa na mão (os tempos em grade, cada um com o que acontece) */
+    .fx-pop.ag-dur-pop { width: 312px; padding: 12px; }
+    .ag-dur-h { font-size: 15px; font-weight: 700; color: #18181b; padding: 0 2px; }
+    .ag-dur-sub { margin: 2px 2px 10px; font-size: 12.5px; font-weight: 600; color: #71717a; }
+    .ag-dur-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; }
+    .ag-dur-opt { display: flex; flex-direction: column; align-items: center; gap: 2px; padding: 8px 4px; border-radius: 10px; background: #f4f5f7; border: 1.5px solid transparent; cursor: pointer; }
+    .ag-dur-opt b { font-size: 14px; font-weight: 700; color: #18181b; }
+    .ag-dur-opt span { font-size: 11px; font-weight: 600; color: var(--focus); white-space: nowrap; }
+    .ag-dur-opt:hover, .ag-dur-opt:focus-visible { background: #e9ebef; outline: none; }
+    .ag-dur-opt.push { background: #fffbeb; border-color: #fde68a; }
+    .ag-dur-opt.push:hover, .ag-dur-opt.push:focus-visible { background: #fef3c7; }
+    .ag-dur-opt.push span { color: #b45309; }
+    .ag-dur-opt.nao { cursor: not-allowed; background: #f7f7f8; }
+    .ag-dur-opt.nao b, .ag-dur-opt.nao span { color: #b4b4bb; }
     .fx-opt { width: 100%; display: flex; align-items: center; gap: 10px; min-height: 38px; padding: 0 10px; border-radius: 9px; font-size: 13.5px; font-weight: 500; color: #27272a; text-align: left; }
     .fx-opt:hover, .fx-opt:focus-visible { background: #f4f4f5; }
     .fx-opt.chip-on { box-shadow: none; background: transparent; }
@@ -986,7 +1006,8 @@
                             <select class="time-m fx-sel tm" aria-label="Minuto"></select>
                         </div>
                     </div>
-                    <label class="fx-row">
+                    <!-- V40.52.0: só no bloco (a tarefa das Listas não tem duração: ela é pedida ao pôr num horário) -->
+                    <label id="f-dur-wrap" class="fx-row">
                         <i class="ph ph-timer fx-ic" aria-hidden="true"></i><span class="fx-lb">Duração</span>
                         <select id="f-dur" class="fx-sel"></select>
                     </label>
@@ -1067,7 +1088,7 @@
             <!-- Agendar (só tarefa): aparece ao clicar em "Agendar" -->
             <div id="f-sched" class="hidden mt-4 p-3.5 rounded-[14px] border border-[#e6e7eb] bg-white">
                 <p class="text-[13px] font-semibold text-zinc-800">Agendar esta tarefa</p>
-                <div class="mt-2 grid grid-cols-2 gap-3">
+                <div class="mt-2 grid grid-cols-3 gap-3">
                     <div>
                         <span class="text-xs font-semibold text-zinc-500">Dia</span>
                         <input id="f-sched-date" type="hidden">
@@ -1082,6 +1103,11 @@
                             <select class="time-m min-w-0 flex-1 bg-white border border-zinc-300 rounded-lg px-2 py-2 text-sm outline-none tabular-nums" aria-label="Minuto"></select>
                         </div>
                     </div>
+                    <!-- V40.52.0: a duração é escolhida aqui, na hora de agendar (começa vazia e é obrigatória) -->
+                    <label class="block">
+                        <span class="text-xs font-semibold text-zinc-500">Duração</span>
+                        <select id="f-sched-dur" class="mt-1 w-full bg-white border border-zinc-300 rounded-lg px-2 py-2 text-sm outline-none" aria-label="Duração"></select>
+                    </label>
                 </div>
                 <p id="f-sched-info" class="mt-2 text-[12px] text-zinc-600 leading-snug"></p>
                 <div class="mt-3 flex flex-wrap items-center gap-2">
@@ -1311,9 +1337,15 @@
 </div>
 
 <!-- V40.12.0: calendário próprio (um só, reposicionado embaixo do campo que abriu) -->
+<!-- V40.52.0: "QUANTO TEMPO?" — com a tarefa das Listas na mão (sem duração), clicar num horário da Agenda abre isto ali -->
+<div id="ag-dur-pop" class="fx-pop ag-dur-pop hidden" role="dialog" aria-labelledby="ag-dur-h">
+    <p id="ag-dur-h" class="ag-dur-h">Quanto tempo?</p>
+    <p id="ag-dur-sub" class="ag-dur-sub"></p>
+    <div id="ag-dur-grid" class="ag-dur-grid"></div>
+</div>
 <div id="cal-pop" class="hidden fixed z-[80] w-64 bg-white border border-zinc-200 rounded-xl shadow-xl p-3" role="dialog" aria-label="Escolher o dia"></div>
 <!-- Selo de versão: o mesmo número do app do celular -->
-<div id="pc-version" class="fixed bottom-1 right-2 z-[5] text-[10px] text-zinc-400 font-mono pointer-events-none select-none">v40.51.2</div>
+<div id="pc-version" class="fixed bottom-1 right-2 z-[5] text-[10px] text-zinc-400 font-mono pointer-events-none select-none">v40.52.0</div>
 <!-- V40.25.0: aviso com Desfazer (embaixo à esquerda) depois de apagar, arquivar, mudar de lista ou mexer em várias coisas.
      z 45: fica atrás das janelas (z 50+). Some sozinho. -->
 <div id="undo-pill" class="hidden fixed bottom-5 left-5 z-[45] items-center gap-1.5 bg-zinc-900 text-white text-[13px] font-medium pl-4 pr-1.5 py-1.5 rounded-xl shadow-lg max-w-[min(520px,calc(100vw-40px))]" role="status" aria-live="polite">
@@ -1343,7 +1375,7 @@
     var DURATIONS = [5, 10, 15, 30, 45, 60, 75, 90, 120, 150, 180, 240]; // V40.8.0: mínimo 5 min
     var KINDS = ['listas', 'tags', 'tarefas', 'blocos', 'rotinas', 'notas', 'financas', 'metas_listas', 'metas', 'metas_dias']; // V40.21.0: + metas
     var SELECT = {
-        tarefas: 'id,column_id,title,duration,tag_id,microblocks,position,color,archived,goal_id,deleted', // V40.34.0: + goal_id (meta ligada)
+        tarefas: 'id,column_id,title,duration,tag_id,microblocks,position,color,archived,goal_id,linked_note_ids,deleted', // V40.34.0: + goal_id (meta ligada); V40.52.0: + linked_note_ids (notas da tarefa)
         listas: 'id,name,is_default,position,created_ms,quadro_id,deleted', // V40.47.0: + quadro_id (a lista está num quadro)
         tags: 'id,name,color,position,deleted',
         blocos: 'id,date,start_min,duration,title,type,theme,tag_id,microblocks,completed,was_delayed,linked_note_ids,color,archived,cards,goal_id,column_id,deleted', // V40.22.0: + linked_note_ids (notas vinculadas); V40.24.0: + cards (sublista); V40.34.0: + goal_id; V40.38.0: + column_id (a lista de onde veio)
@@ -1689,6 +1721,7 @@
             if (only('linked_note_ids')) return 'Notas do bloco';
         }
         if (k === 'tarefas' && f.indexOf('column_id') >= 0) return 'Tarefa movida de lista';
+        if (k === 'tarefas' && only('linked_note_ids')) return 'Notas da tarefa'; // V40.52.0
         if (only('position')) return k === 'tarefas' ? 'Cartão mudou de lugar' : k === 'listas' ? 'Lista mudou de lugar' : 'Ordem mudada'; // V40.33.0
         if (only('microblocks')) return 'Checklist mudada';
         if (only('name')) return pcWord(k, 1, 'renomead');
@@ -1852,7 +1885,7 @@
         var tag = tagOf(t.tag_id), W = LS.words; // V40.39.0: com a busca, as palavras achadas ficam marcadas
         var mbs = Array.isArray(t.microblocks) ? t.microblocks : [];
         var done = mbs.filter(function (m) { return m && m.done; }).length;
-        var all = mbs.length > 0 && done === mbs.length, paint = paintOf(t.color);
+        var all = mbs.length > 0 && done === mbs.length, paint = paintOf(t.color), nn = linkedNotes(t).length; // V40.52.0: notas da tarefa
         return '<article class="card ' + paint.cls + 'bg-white border border-zinc-200 border-l-4 rounded-xl px-3 py-2.5 cursor-pointer hover:border-zinc-300 hover:shadow-sm transition-shadow" ' +
             'style="' + paint.css + 'border-left-color:' + esc(safeColor(tag ? tag.color : (paint.hex || '#d4d4d8'))) + '" draggable="true" tabindex="0" data-id="' + esc(t.id) + '">' +
             '<div class="flex items-start gap-1">' +
@@ -1863,11 +1896,13 @@
             '<button type="button" class="card-sched w-6 h-7 rounded-md flex items-center justify-center text-zinc-400 hover:text-zinc-800 hover:bg-zinc-100 focus:opacity-100" data-hand="' + esc(t.id) + '" title="Levar pra Agenda e clicar onde quer colocar" aria-label="Levar esta tarefa pra Agenda"><i class="ph ph-hand-pointing text-base"></i></button>' +
             '<button type="button" class="card-sched w-6 h-7 rounded-md flex items-center justify-center text-zinc-400 hover:text-zinc-800 hover:bg-zinc-100 focus:opacity-100" data-more="' + esc(t.id) + '" title="Arquivar ou apagar" aria-label="Mais opções desta tarefa" aria-haspopup="menu"><i class="ph-bold ph-dots-three text-base"></i></button>' +
             '</div></div>' +
-            '<div class="mt-1.5 flex flex-wrap items-center gap-x-3 gap-y-1 text-[11.5px] text-zinc-500">' +
+            // V40.52.0: sem o "⏱ 30m" (a tarefa das Listas não tem duração); a linha de baixo só aparece com tag, checklist
+            // ou nota vinculada: sem nada disso o cartão fica só com o nome (mais baixinho)
+            (tag || mbs.length || nn ? '<div class="mt-1.5 flex flex-wrap items-center gap-x-3 gap-y-1 text-[11.5px] text-zinc-500">' +
             (tag ? '<span class="inline-flex items-center gap-1.5 font-medium text-zinc-600"><span class="w-2 h-2 rounded-full" style="background:' + esc(safeColor(tag.color)) + '"></span>' + (W ? agsHl(tag.name, W) : esc(tag.name)) + '</span>' : '') +
-            '<span class="inline-flex items-center gap-1"><i class="ph ph-clock"></i>' + fmtDur(t.duration) + '</span>' +
             (mbs.length ? '<span class="inline-flex items-center gap-1' + (all ? ' text-emerald-600 font-medium' : '') + '"><i class="ph ' + (all ? 'ph-check-circle' : 'ph-check-square') + '"></i>' + done + '/' + mbs.length + '</span>' : '') +
-            '</div>' + lsHitsHtml(mbs, W) + '</article>';
+            (nn ? '<span class="card-notes inline-flex items-center gap-1" title="' + nn + (nn === 1 ? ' nota vinculada' : ' notas vinculadas') + '"><i class="ph ph-note"></i>' + nn + '</span>' : '') +
+            '</div>' : '') + lsHitsHtml(mbs, W) + '</article>';
     }
     // V40.39.0: com a busca, os itens do checklist onde achou (até 2), marcados
     function lsHitsHtml(mbs, W) {
@@ -1885,7 +1920,6 @@
         return '';
     }
     function colHtml(c, tasks, shown) {
-        var mins = tasks.reduce(function (a, t) { return a + (Number(t.duration) || 0); }, 0);
         var W = LS.words, miss = !!W && !shown.length; // V40.39.0: com a busca, só os cartões que batem ("2 de 12")
         var sh = colShTitle(c);
         return '<section class="col' + (miss ? ' ls-miss' : '') + (c.__sh ? ' col-shared' : '') + ' w-[296px] shrink-0 max-h-full flex flex-col bg-zinc-50 border border-zinc-200 rounded-2xl" data-col="' + esc(c.id) + '">' +
@@ -1893,7 +1927,7 @@
             '<div class="min-w-0 flex-1">' +
             '<h2 class="text-[13px] font-bold text-zinc-800 truncate flex items-center gap-1.5" title="' + esc(sh ? c.name + ' · ' + sh : c.name) + '">' + (sh ? '<i class="ph-fill ph-users-three text-focus shrink-0" aria-label="' + esc(sh) + '"></i>' : '') + '<span class="truncate">' + (esc(c.name) || 'Sem nome') + '</span></h2>' +
             (c.__sh ? '<p class="mt-0.5 text-[11px] font-medium text-zinc-500 truncate">de ' + esc(c.__sh.de || 'outra pessoa') + ' · ' + esc(c.__sh.quadroNome || '') + '</p>' : '') +
-            '<p class="mt-0.5 text-[11px] font-medium text-zinc-500 flex items-center gap-1"><i class="ph ph-clock"></i>' + (tasks.length ? fmtDur(mins) + ' planejados' : 'Vazia') + '</p>' +
+            (tasks.length ? '' : '<p class="mt-0.5 text-[11px] font-medium text-zinc-500">Vazia</p>') + // V40.52.0: sem o "⏱ 2h planejados" (as tarefas não têm duração)
             '</div>' +
             '<span class="mt-0.5 shrink-0 text-[11px] font-semibold text-zinc-600 bg-white border border-zinc-200 rounded-full px-2 py-0.5" title="' + (W ? 'Cartões desta lista que batem com a busca' : 'Tarefas nesta lista') + '">' + (W ? shown.length + ' de ' + tasks.length : tasks.length) + '</span>' +
             '<button class="col-menu-btn w-7 h-7 -mr-1 rounded-lg flex items-center justify-center text-zinc-500 hover:bg-zinc-200/70 hover:text-zinc-800" data-col="' + esc(c.id) + '" aria-label="Opções da lista ' + esc(c.name) + '"><i class="ph-bold ph-dots-three text-base"></i></button>' +
@@ -2168,7 +2202,7 @@
         var list = all.filter(agVisible); // o que aparece; os espaços livres (tarefa na mão) contam todos os blocos
         if (!S.placing) return list.map(function (b) { return agCardHtml(b, day, today, nm); }).join('') +
             '<button type="button" class="ag-add shrink-0 flex items-center gap-1.5 px-2 py-1.5 rounded-lg text-[12.5px] font-medium text-zinc-500 hover:bg-zinc-200/70 hover:text-zinc-800" data-add-day="' + day + '"><i class="ph ph-plus"></i>Adicionar bloco</button>';
-        var gaps = placeSlotsOf(all, day, S.placing.dur), gi = 0, html = ''; // V40.43.0: um por período; V40.44.0: + "Encaixar às ↓"
+        var gaps = placeSlotsOf(all, day, placeDur()), gi = 0, html = ''; // V40.43.0: um por período; V40.44.0: + "Encaixar às ↓"; V40.52.0: placeDur
         var fit = gaps.filter(function (g) { return !g.push; })[0];
         // Dia cheio: o primeiro espaço livre pode estar lá embaixo, depois de vários blocos. Um atalho fixo no topo resolve.
         if (fit && list.length && fit.st > list[0].start_min) html += gapHtml(day, fit, true);
@@ -2352,11 +2386,20 @@
         renderAgenda();
     }
 
-    // V40.29.0: a Semana é sempre de segunda a domingo (pedido do Jhonatan: "na semana mostra sempre de segunda a
+    // V40.29.0 (até a V40.51; a V40.52.0 trocou pela janela de N dias, logo abaixo): a Semana era sempre de segunda a domingo (pedido do Jhonatan: "na semana mostra sempre de segunda a
     // domingo"; antes eram 7 dias a partir do dia de referência, e o "Hoje" começava em hoje). S.agAnchor continua sendo
     // o dia de referência (hoje, o dia aberto no Dia...); a Semana na tela é a dele. Com menos dias por tela (zoom), ao
     // trocar de semana ou clicar em "Hoje", a tela rola até o dia de referência ficar à vista.
-    function weekStart(day) { var d = parseYmd(day); return addDays(day, -((d.getDay() + 6) % 7)); }
+    function weekStart(day) { var d = parseYmd(day); return addDays(day, -((d.getDay() + 6) % 7)); } // (a segunda da semana: o calendário de escolher dia ainda usa)
+    // V40.52.0 — SEMANA EM JANELA DE DIAS (escolha dele em 29/11, "PC e celular"): a Semana não é mais de segunda a
+    // domingo; são N dias a partir do dia de referência (S.agAnchor: hoje, o dia escolhido no calendário...), N = o zoom
+    // ("N dias", de 2 a 7; 7 sem zoom). As setas (e ← →) andam N dias; o "Hoje" põe hoje primeiro. Os N dias enchem a
+    // largura (sem rolar pro lado).
+    function agWinN() {
+        if (zoomWidth('agenda')) return zoomN('agenda');
+        var n = Math.round(Number(S.zoom && S.zoom.agenda)); // a Agenda escondida (outra aba): o que a pessoa escolheu
+        return n >= ZOOM_MIN && n <= ZOOM_MAX ? n : 7;
+    }
     function agRevealDay(day) {
         var sc = $('ag-week'), list = $('ag-cols').querySelector('.ag-list[data-day="' + day + '"]');
         if (!list || !$('ag-cols').classList.contains('zoomed')) return;
@@ -2365,15 +2408,15 @@
         sc.scrollLeft += r.left - v.left - zoomPad();
     }
     function renderWeek(anchor, map, today, nm) {
-        var wrap = $('ag-cols'), scroll = {}, html = '', total = 0, mins = 0;
+        var wrap = $('ag-cols'), scroll = {}, html = '', total = 0, mins = 0, N = agWinN(); // V40.52.0: N dias
         wrap.querySelectorAll('.ag-list').forEach(function (el) { scroll[el.dataset.day] = el.scrollTop; });
         var filt = agFiltering(), hiddenAll = 0;
-        for (var i = 0; i < 7; i++) {
+        for (var i = 0; i < N; i++) {
             var day = addDays(anchor, i), d = parseYmd(day), all = map[day] || [], list = all.filter(agVisible);
             total += list.length;
             mins += sumMin(list);
             hiddenAll += all.length - list.length;
-            html += '<section class="min-w-[176px] flex-1 max-h-full flex flex-col bg-zinc-50 border rounded-2xl ' + (day === today ? 'border-zinc-400' : 'border-zinc-200') + '">' +
+            html += '<section class="min-w-[150px] flex-1 max-h-full flex flex-col bg-zinc-50 border rounded-2xl ' + (day === today ? 'border-zinc-400' : 'border-zinc-200') + '">' + // V40.52.0: 150 (o mínimo do zoom): os N dias cabem inteiros
                 '<div class="flex items-stretch">' +
                 '<button class="ag-day-btn min-w-0 flex-1 text-left px-3 pt-2.5 pb-2 hover:bg-zinc-100 ' + (S.placing ? 'rounded-t-2xl' : 'rounded-tl-2xl') + '" data-day="' + day + '" title="Abrir este dia">' +
                 '<span class="flex items-center gap-1.5"><span class="text-[13px] font-bold text-zinc-800">' + WD3[d.getDay()] + '</span>' +
@@ -2390,10 +2433,10 @@
         wrap.innerHTML = html;
         wrap.querySelectorAll('.ag-list').forEach(function (el) { if (scroll[el.dataset.day] != null) el.scrollTop = scroll[el.dataset.day]; });
         if (S.agWeekShown !== anchor) { S.agWeekShown = anchor; agRevealDay(S.agAnchor); } // V40.29.0
-        var a = parseYmd(anchor), z = parseYmd(addDays(anchor, 6));
+        var a = parseYmd(anchor), z = parseYmd(addDays(anchor, N - 1));
         $('ag-label').textContent = a.getDate() + (a.getMonth() === z.getMonth() ? '' : ' de ' + MES[a.getMonth()].slice(0, 3)) + ' a ' + z.getDate() + ' de ' + MES[z.getMonth()].slice(0, 3) +
             (z.getFullYear() !== new Date().getFullYear() ? ' de ' + z.getFullYear() : '');
-        return (total ? countLabel(total) + ' em 7 dias · ' + fmtDur(mins) + ' planejados' : filt && hiddenAll ? 'Nenhum bloco com esse filtro' : 'Nada agendado nestes 7 dias') +
+        return (total ? countLabel(total) + ' em ' + N + ' dias · ' + fmtDur(mins) + ' planejados' : filt && hiddenAll ? 'Nenhum bloco com esse filtro' : 'Nada agendado nestes ' + N + ' dias') +
             (filt && hiddenAll ? ' · ' + hiddenAll + (hiddenAll === 1 ? ' escondido pelo filtro' : ' escondidos pelo filtro') : '');
     }
 
@@ -2426,7 +2469,7 @@
     // dela: clicar numa parte coloca no 1º horário livre dela (hoje, na parte de agora: a partir de agora). Como a
     // faixa do celular (perChipsInto, no app.js). Clicar fora das partes faz o de sempre (o começo do vago).
     function cgapChips(day, a, b) {
-        var dur = S.placing ? S.placing.dur : 0, nm = day === todayStr() ? nowMin() : -1, parts = perParts(a, b), html = '';
+        var dur = placeDur(), nm = day === todayStr() ? nowMin() : -1, parts = perParts(a, b), html = '';
         parts.forEach(function (x) {
             var st = nm > x.a && nm < x.b ? Math.ceil(nm / 5) * 5 : x.a, name = esc(x.name || 'Livre'), push = 0;
             if (st + dur > b) { // V40.44.0: não cabe → entra descendo os de baixo (se der)
@@ -2442,7 +2485,7 @@
     // V40.44.0: visão Dia com a tarefa na mão: na emenda de dois blocos colados (ou a menos de 10 min um do outro), um
     // "↓ Encaixar às …" (clicar = placeHere, que desce os de baixo). Num vago curto, clicar no horário já encaixa descendo.
     function dayPushPills(day, list) {
-        var dur = S.placing ? S.placing.dur : 0, prev = S.hours[0] * 60, html = '';
+        var dur = placeDur(), prev = S.hours[0] * 60, html = '';
         list.forEach(function (b) {
             var gap = b.start_min - prev, at = Math.ceil(prev / 5) * 5;
             if (gap >= 0 && gap < 10 && at <= b.start_min && pushAllowed(day, at)) {
@@ -2961,7 +3004,7 @@
         pb.classList.toggle('flex', !!pl);
         if (pl) {
             $('ag-place-title').textContent = pl.title || 'Sem nome';
-            $('ag-place-meta').textContent = ' · ' + fmtDur(pl.dur) + (pl.cards ? ' · sublista com ' + pl.cards.length + (pl.cards.length === 1 ? ' meta' : ' metas') : ''); // V40.37.0
+            $('ag-place-meta').textContent = (Number(pl.dur) > 0 ? ' · ' + fmtDur(pl.dur) : ' · o tempo você escolhe ao clicar no horário') + (pl.cards ? ' · sublista com ' + pl.cards.length + (pl.cards.length === 1 ? ' meta' : ' metas') : ''); // V40.37.0; V40.52.0
             $('ag-place-hint').textContent = S.agView === 'day' ? 'Clique no horário onde quer colocar (onde não cabe, os blocos de baixo descem).' : // V40.44.0
                 'Clique num espaço tracejado pra colocar ("Encaixar" desce os blocos de baixo). Pra escolher o horário exato, clique no nome do dia.';
         }
@@ -2981,7 +3024,7 @@
         cb.title = S.agCompact ? 'Mostrar o dia inteiro, com os horários vagos' : 'Encolher os horários vagos do dia (30 min ou mais)';
         cb.innerHTML = S.agCompact ? '<i class="ph ph-arrows-out-line-vertical"></i><span class="ag-txt">Mostrar vagos</span>' : '<i class="ph ph-arrows-in-line-vertical"></i><span class="ag-txt">Compactar vagos</span>'; // V40.35.0: sem espaço, só o ícone
         cb.setAttribute('aria-label', S.agCompact ? 'Mostrar vagos' : 'Compactar vagos');
-        $('board-summary').textContent = S.agView === 'day' ? renderDay(S.agAnchor, map, today, nowMin()) : renderWeek(weekStart(S.agAnchor), map, today, nowMin()); // V40.29.0: segunda a domingo
+        $('board-summary').textContent = S.agView === 'day' ? renderDay(S.agAnchor, map, today, nowMin()) : renderWeek(S.agAnchor, map, today, nowMin()); // V40.52.0: N dias a partir do dia de referência (era segunda a domingo)
         if (AGS.open) agsRender(); // V40.35.0: a busca aberta acompanha o que mudou
         if (repeatOpen()) renderRepeat(document.activeElement === $('rpt-n')); // V40.36.0: e a lista do Repetir
     }
@@ -3358,12 +3401,15 @@
         var durs = DURATIONS.indexOf(d) >= 0 ? DURATIONS : DURATIONS.concat([d]).sort(function (a, b) { return a - b; });
         $('f-dur').innerHTML = durs.map(function (m) { return '<option value="' + m + '">' + fxDur(m) + '</option>'; }).join(''); // V40.51.0: "45 min", "1h30" (como a Ficha do celular)
         $('f-dur').value = String(d);
+        $('f-dur-wrap').classList.toggle('hidden', !isB); // V40.52.0: a tarefa das Listas não tem duração
+        $('f-sched-dur').innerHTML = '<option value="">Escolher</option>' + DURATIONS.map(function (m) { return '<option value="' + m + '">' + fxDur(m) + '</option>'; }).join(''); // V40.52.0: começa vazia
+        $('f-sched-dur').value = '';
         $('f-mb-new').value = '';
         renderTagChips();
         renderMbs();
         renderColors();
         renderDone();
-        $('f-notes-wrap').classList.toggle('hidden', !isB || isNew); // V40.22.0: só bloco que já existe
+        $('f-notes-wrap').classList.toggle('hidden', isNew); // V40.22.0: só bloco que já existe; V40.52.0: e a tarefa das Listas
         notePick(false);
         renderNoteLinks();
         // V40.24.0: sublista (cartões no lugar da checklist) e opção "Sublista" no bloco novo
@@ -3488,7 +3534,8 @@
     // Primeiro entra o cartão na sublista, depois a tarefa sai da lista (se não der, nada se perde: no máximo fica nos dois)
     async function subAddFromTask(b, t) {
         if (subCards(b).length >= SUB_MAX) { toast('Uma sublista cabe até ' + SUB_MAX + ' cartões.'); return false; }
-        var card = subCardFromSrc({ title: t.title, tag: tagOf(t.tag_id) ? t.tag_id : null, color: t.color, mbs: t.microblocks, dur: t.duration, col: t.column_id, goal: t.goal_id });
+        if (!(await notesIntoSubOk(linkedNotes(t).length))) return false; // V40.52.0
+        var card = subCardFromSrc({ title: t.title, tag: tagOf(t.tag_id) ? t.tag_id : null, color: t.color, mbs: t.microblocks, col: t.column_id, goal: t.goal_id }); // V40.52.0: sem duração
         if (!(await subSave(b, subCards(b).concat([card])))) return false;
         await patchRow('tarefas', t.id, { deleted: true }, 'Entrou na sublista ' + (b.title || ''));
         return true;
@@ -3499,6 +3546,8 @@
         if (!subCanDrop()) return toast((src.cards ? 'Sublista não entra numa sublista' : 'Descanso não entra numa sublista') + ': clique num espaço livre.'); // V40.37.0
         if (!placingAlive(src)) { S.placing = null; renderAgenda(); return toast(src.kind === 'rotinas' ? 'Essa rotina foi apagada em outro aparelho.' : 'Essa tarefa foi apagada em outro aparelho.'); }
         if (subCards(b).length >= SUB_MAX) return toast('Uma sublista cabe até ' + SUB_MAX + ' cartões.');
+        if (src.kind !== 'rotinas' && !(await notesIntoSubOk((src.notes || []).filter(function (id) { var n = S.notas[id]; return n && !n.deleted; }).length))) return; // V40.52.0
+        if (S.placing !== src || !placingAlive(src)) return;
         S.placing = null;
         renderAgenda();
         var col = src.kind === 'rotinas' ? null : ((S.tarefas[src.id] || {}).column_id || null);
@@ -3856,8 +3905,10 @@
     function noteIdsOf(b) { return (Array.isArray(b && b.linked_note_ids) ? b.linked_note_ids : []).filter(function (x) { return typeof x === 'string'; }); }
     function linkedNotes(b) { return noteIdsOf(b).map(function (id) { return S.notas[id]; }).filter(function (n) { return n && !n.deleted; }); } // nota apagada não aparece
     function noteShort(n) { var t = noteLabel(n); return t.length > 60 ? t.slice(0, 60) + '…' : t; }
+    // V40.52.0: o cartão aberto que tem notas (bloco ou tarefa das Listas)
+    function noteRowOf(ed) { return ed && ed.id && !ed.isNew && (ed.kind === 'blocos' || ed.kind === 'tarefas') ? S[ed.kind][ed.id] || null : null; }
     function renderNoteLinks() {
-        var ed = S.editing, b = ed && ed.kind === 'blocos' && ed.id ? S.blocos[ed.id] : null;
+        var ed = S.editing, b = noteRowOf(ed);
         if (!b) return;
         var list = linkedNotes(b);
         $('f-notes').innerHTML = list.length ? list.map(function (n) {
@@ -3877,7 +3928,7 @@
         $('f-note-q').focus();
     }
     function renderNotePick() {
-        var ed = S.editing, b = ed && ed.id ? S.blocos[ed.id] : null;
+        var ed = S.editing, b = noteRowOf(ed);
         if (!b) return;
         var have = {}, q = $('f-note-q').value.trim().toLowerCase();
         noteIdsOf(b).forEach(function (id) { have[id] = true; });
@@ -3887,35 +3938,40 @@
             return '<button type="button" class="w-full text-left flex items-center gap-2 px-2 py-1.5 rounded-lg hover:bg-white text-[13px] text-zinc-800" data-note-pick="' + esc(n.id) + '"><i class="ph ph-note text-zinc-400 shrink-0"></i><span class="min-w-0 flex-1 truncate">' + esc(noteShort(n)) + '</span><span class="shrink-0 text-[11px] text-zinc-400">' + esc(fmtWhen(n.updated_ms || n.created_ms)) + '</span></button>';
         }).join('') || '<p class="px-2 py-2 text-[12.5px] text-zinc-500">' + (q ? 'Nenhuma nota com "' + esc($('f-note-q').value.trim()) + '".' : all.length ? '' : 'Todas as notas já estão vinculadas, ou ainda não há notas.') + '</p>';
     }
-    function setNoteLinks(blockId, ids, okMsg) { // grava só o vínculo (o resto do bloco não é tocado)
-        return patchRow('blocos', blockId, { linked_note_ids: ids }, okMsg);
+    function setNoteLinks(blockId, ids, okMsg, kind) { // grava só o vínculo (o resto do bloco não é tocado); V40.52.0: kind 'tarefas' = da tarefa
+        return patchRow(kind || 'blocos', blockId, { linked_note_ids: ids }, okMsg);
     }
     function linkNote(noteId) {
-        var ed = S.editing, b = ed && ed.id ? S.blocos[ed.id] : null, n = S.notas[noteId];
+        var ed = S.editing, b = noteRowOf(ed), n = S.notas[noteId];
         if (!b || b.deleted || !n || n.deleted) return;
         var ids = noteIdsOf(b);
         if (ids.indexOf(noteId) >= 0) return;
         notePick(false);
-        setNoteLinks(b.id, ids.concat([noteId]), 'Nota vinculada').then(renderNoteLinks);
+        setNoteLinks(b.id, ids.concat([noteId]), 'Nota vinculada', ed.kind).then(renderNoteLinks);
         renderNoteLinks();
     }
     function unlinkNote(noteId) {
-        var ed = S.editing, b = ed && ed.id ? S.blocos[ed.id] : null;
+        var ed = S.editing, b = noteRowOf(ed);
         if (!b || b.deleted) return;
-        setNoteLinks(b.id, noteIdsOf(b).filter(function (x) { return x !== noteId; }), 'Nota desvinculada (ela continua na aba Notas)').then(renderNoteLinks);
+        setNoteLinks(b.id, noteIdsOf(b).filter(function (x) { return x !== noteId; }), 'Nota desvinculada (ela continua na aba Notas)', ed.kind).then(renderNoteLinks);
         renderNoteLinks();
     }
     async function newLinkedNote() {
-        var ed = S.editing, b = ed && ed.id ? S.blocos[ed.id] : null;
+        var ed = S.editing, b = noteRowOf(ed), kind = ed && ed.kind;
         if (!b || b.deleted) return;
-        var title = await dialog({ title: 'Nova nota neste bloco', input: { value: '', placeholder: 'Título da nota', max: 120 }, okLabel: 'Criar nota' });
+        var title = await dialog({ title: kind === 'tarefas' ? 'Nova nota nesta tarefa' : 'Nova nota neste bloco', input: { value: '', placeholder: 'Título da nota', max: 120 }, okLabel: 'Criar nota' });
         if (!title || !S.editing || S.editing !== ed) return;
         var now = Date.now(), row = { user_id: S.uid, id: 'note_' + now + '_' + Math.random().toString(36).slice(2, 9), title: title.trim(), content: '', created_ms: now, updated_ms: now, deleted: false };
         if (!(await insertRow('notas', row))) return;
-        var cur = S.blocos[b.id];
+        var cur = S[kind][b.id];
         if (!cur || cur.deleted) return;
-        await setNoteLinks(b.id, noteIdsOf(cur).concat([row.id]), 'Nota criada e vinculada. Clique nela pra escrever.');
+        await setNoteLinks(b.id, noteIdsOf(cur).concat([row.id]), 'Nota criada e vinculada. Clique nela pra escrever.', kind);
         renderNoteLinks();
+    }
+    // V40.52.0: tarefa com nota entrando numa sublista (cartão de sublista não tem nota): pergunta antes, como o bloco
+    async function notesIntoSubOk(nn) {
+        if (!nn) return true;
+        return !!(await dialog({ title: 'Colocar na sublista?', text: nn === 1 ? 'Esta tarefa tem 1 nota vinculada. No cartão da sublista ela não fica vinculada (continua nas Notas).' : 'Esta tarefa tem ' + nn + ' notas vinculadas. No cartão da sublista elas não ficam vinculadas (continuam nas Notas).', okLabel: 'Colocar na sublista' }));
     }
     async function openLinkedNote(noteId) { // vai pra aba Notas com a nota aberta (o que mudou no cartão é salvo antes)
         var ed = S.editing;
@@ -4007,14 +4063,65 @@
         else fxSetVal('f-color-val', false, '', 'Nenhuma');
     }
     function renderMbs() {
-        // V40.51.0 (Ficha): uma linha da ficha por item; a bolinha marca feito
+        // V40.51.0 (Ficha): uma linha da ficha por item; a bolinha marca feito. V40.52.0: a alcinha ⋮⋮ arrasta (muda a ordem)
         $('f-mbs').innerHTML = S.editing.mbs.map(function (m, i) {
-            return '<div class="fx-row fx-ckrow">' +
+            return '<div class="fx-row fx-ckrow">' + CK_GRIP +
                 '<input type="checkbox" data-mb-done="' + i + '" aria-label="Feito"' + (m.done ? ' checked' : '') + '>' +
                 '<input data-mb-title="' + i + '" value="' + esc(m.title) + '" maxlength="200" aria-label="Item ' + (i + 1) + ' do checklist" class="fx-ckin outline-none' + (m.done ? ' done' : '') + '">' +
                 '<button type="button" data-mb-del="' + i + '" class="fx-x" aria-label="Remover item"><i class="ph ph-x"></i></button>' +
                 '</div>';
         }).join('');
+    }
+    // ---------- V40.52.0: ARRASTAR OS ITENS DO CHECKLIST (o cartão e a rotina), como no celular (app.js, fxCkDragOn) ----------
+    // Pedido dele (29/11): mudar a ordem do checklist arrastando, nas Rotinas e nos cartões. Segurar a alcinha ⋮⋮ e
+    // arrastar; os outros abrem espaço; soltar muda a ordem no que está aberto (vale no Salvar, como o resto).
+    var CK_GRIP = '<span class="fx-grip" data-ck-grip title="Arraste pra mudar a ordem" aria-hidden="true"><i class="ph-bold ph-dots-six-vertical"></i></span>';
+    function ckDrag(box, list, render) {
+        if (!box || box.dataset.ckDrag) return;
+        box.dataset.ckDrag = '1';
+        box.addEventListener('pointerdown', function (e) {
+            var grip = e.target && e.target.closest ? e.target.closest('[data-ck-grip]') : null;
+            if (!grip || !box.contains(grip) || (e.pointerType === 'mouse' && e.button !== 0)) return;
+            var rows = [].slice.call(box.querySelectorAll('.fx-ckrow')), row = grip.closest('.fx-ckrow'), from = rows.indexOf(row);
+            if (from < 0 || rows.length < 2) return;
+            e.preventDefault();
+            var rects = rows.map(function (r) { return r.getBoundingClientRect(); }), h = rects[from].height, y0 = e.clientY;
+            var minDy = rects[0].top - rects[from].top, maxDy = rects[rows.length - 1].bottom - rects[from].bottom, to = from, done = false;
+            box.classList.add('fx-ckbox-drag');
+            row.classList.add('fx-ckdrag');
+            try { grip.setPointerCapture(e.pointerId); } catch (err) {}
+            function move(ev) {
+                var dy = Math.max(minDy, Math.min(maxDy, ev.clientY - y0)); // o item fica dentro da lista...
+                row.style.transform = 'translateY(' + dy + 'px)';
+                var cy = rects[from].top + h / 2 + ev.clientY - y0, t = 0; // ...mas o lugar segue o mouse (passou do fim: vai pro fim)
+                rects.forEach(function (r, i) { if (i !== from && r.top + r.height / 2 < cy) t++; });
+                if (t === to) return;
+                to = t;
+                rows.forEach(function (r, i) {
+                    if (i === from) return;
+                    var off = from < to && i > from && i <= to ? -h : from > to && i >= to && i < from ? h : 0;
+                    r.style.transform = off ? 'translateY(' + off + 'px)' : '';
+                });
+            }
+            function end(ev) {
+                if (done) return;
+                done = true;
+                grip.removeEventListener('pointermove', move);
+                grip.removeEventListener('pointerup', end);
+                grip.removeEventListener('pointercancel', end);
+                box.classList.remove('fx-ckbox-drag');
+                rows.forEach(function (r) { r.style.transform = ''; r.classList.remove('fx-ckdrag'); });
+                var arr = list();
+                if (ev.type === 'pointerup' && to !== from && Array.isArray(arr) && from < arr.length) {
+                    var it = arr.splice(from, 1)[0];
+                    arr.splice(Math.min(to, arr.length), 0, it);
+                }
+                render();
+            }
+            grip.addEventListener('pointermove', move);
+            grip.addEventListener('pointerup', end);
+            grip.addEventListener('pointercancel', end);
+        });
     }
     // ---------- V40.51.0: FICHA — a lista presa na linha (Tag, Cor) e o ⋯ ----------
     // Abre embaixo da linha clicada (sem espaço, em cima), alinhada à direita dela. Fecha ao escolher, clicando fora, no Esc,
@@ -4077,7 +4184,7 @@
         } else {
             var col = $('f-col').value;
             if (col && col !== colOf(ed.orig)) { fields.column_id = col; fields.position = maxPos('tarefas') + STEP; }
-            if (dur !== Number(ed.orig.duration)) fields.duration = dur;
+            // V40.52.0: a tarefa não tem mais duração (a que ela tinha fica guardada, sem uso)
         }
         if ((ed.tag || null) !== (ed.orig.tag_id || null)) fields.tag_id = ed.tag || null;
         var mbs = mbsForSave(ed);
@@ -4101,15 +4208,17 @@
 
     // ---------- V40.11.0: Listas → Agenda ("Agendar") e Agenda → Listas ("Voltar pra lista") ----------
     // Igual ao app: o cartão muda de lugar (some de um lado, aparece do outro) e a checklist recomeça desmarcada.
-    function schedDur() { var d = parseInt($('f-dur').value, 10); return Number.isFinite(d) && d > 0 ? d : 30; }
+    // V40.52.0: a duração do Agendar (começa vazia; null = ainda não escolhida). Pra sugerir o início, vale a menor.
+    function schedDur() { var d = parseInt($('f-sched-dur').value, 10); return Number.isFinite(d) && d > 0 ? d : null; }
     function suggestStart(day, d) {
-        var dur = d || schedDur(), from = day === todayStr() ? Math.min(Math.ceil(nowMin() / 5) * 5, 1440 - dur) : S.hours[0] * 60;
+        var dur = d || schedDur() || 5, from = day === todayStr() ? Math.min(Math.ceil(nowMin() / 5) * 5, 1440 - dur) : S.hours[0] * 60;
         var slot = freeSlot(day, from, dur);
         return slot !== null && slot >= from ? slot : from;
     }
     function renderSchedInfo() {
         var day = $('f-sched-date').value, st = parseClock($('f-sched-time').value), dur = schedDur(), info = $('f-sched-info');
         if (!isYmd(day) || st === null) { info.textContent = 'Escolha o dia e o horário de início.'; return; }
+        if (!dur) { info.textContent = 'Escolha quanto tempo ela vai levar.'; return; } // V40.52.0
         var slot = freeSlot(day, st, dur);
         if (slot === null) info.textContent = 'Esse dia não tem um espaço livre de ' + fmtDur(dur) + '.';
         else if (slot !== st) info.textContent = 'Às ' + clock(st) + ' já tem bloco. Vai ficar ' + dayLabel(day) + ', das ' + clock(slot) + ' às ' + clock(slot + dur) + '.';
@@ -4151,6 +4260,7 @@
             goal_id: goalKeep(src.goal), // V40.34.0
             column_id: isRt ? null : listRef(src.col) // V40.38.0: a lista de onde a tarefa veio ("Voltar pra lista" volta pra ela)
         };
+        if (!isRt && Array.isArray(src.notes) && src.notes.length) block.linked_note_ids = src.notes.slice(); // V40.52.0: as notas da tarefa vão junto
         if (!(await insertRow('blocos', block))) return false;
         var where = dayLabel(day) + ' às ' + clock(slot) + (asked != null && slot !== asked ? ' (às ' + clock(asked) + ' já tinha bloco)' : '') + note;
         if (isRt) { toast('Rotina na Agenda: ' + where); return true; }
@@ -4165,13 +4275,14 @@
         var title = titleOrGoal(ed.goal); // V40.36.1
         if (!title) { $('f-title').focus(); toast('Dê um nome pra tarefa.'); return null; }
         var col = aliveListIds()[$('f-col').value] ? $('f-col').value : (t.column_id || null); // V40.38.0: a lista escolhida no cartão (mesmo sem salvar)
-        return { id: ed.id, title: title, dur: schedDur(), tag: ed.tag || null, color: ed.color || null, mbs: normMbs(ed.mbs), goal: goalKeep(ed.goal), col: col }; // V40.34.0: + meta; V40.38.0: + lista
+        return { id: ed.id, title: title, dur: schedDur(), tag: ed.tag || null, color: ed.color || null, mbs: normMbs(ed.mbs), goal: goalKeep(ed.goal), col: col, notes: noteIdsOf(t) }; // V40.34.0: + meta; V40.38.0: + lista; V40.52.0: dur do Agendar (null = pergunta no horário) + notas
     }
     async function scheduleTask() {
         var src = formAsSource();
         if (!src) return;
         var day = $('f-sched-date').value, st = parseClock($('f-sched-time').value);
         if (!isYmd(day) || st === null) return toast('Escolha o dia e o horário de início.');
+        if (!src.dur) { $('f-sched-dur').focus(); return toast('Escolha quanto tempo ela vai levar.'); } // V40.52.0
         var slot = freeSlot(day, st, src.dur);
         if (slot === null) return toast('Esse dia não tem um espaço livre de ' + fmtDur(src.dur) + '.');
         closeTask();
@@ -4198,7 +4309,7 @@
     function startPlacingFromTask(id) {
         var t = S.tarefas[id];
         if (!t || t.deleted) return;
-        startPlacing({ id: id, title: t.title || '', dur: Number(t.duration) > 0 ? Number(t.duration) : 30, tag: tagOf(t.tag_id) ? t.tag_id : null, color: hex6(t.color), mbs: normMbs(t.microblocks), goal: goalKeep(t.goal_id), col: t.column_id || null }); // V40.38.0: + a lista de onde veio
+        startPlacing({ id: id, title: t.title || '', dur: null, tag: tagOf(t.tag_id) ? t.tag_id : null, color: hex6(t.color), mbs: normMbs(t.microblocks), goal: goalKeep(t.goal_id), col: t.column_id || null, notes: noteIdsOf(t) }); // V40.38.0: + a lista de onde veio; V40.52.0: sem duração (pergunta no horário) + notas
     }
     function cancelPlacing() {
         if (!S.placing) return;
@@ -4209,9 +4320,72 @@
         renderAgenda();
         toast(wasRt ? 'Nada foi agendado.' : 'Nada foi agendado. A tarefa continua na lista.');
     }
+    // ---------- V40.52.0: "QUANTO TEMPO?" (a tarefa das Listas vai pra mão sem duração) ----------
+    // Pedido dele (29/11): as tarefas dos Quadros ficam sem duração; ela é pedida só quando a tarefa vai pra um horário
+    // ("Ao tocar no horário": o mesmo do celular, no app.js). Com ela na mão, a Agenda mostra os "Colocar às", os
+    // "Encaixar às ↓" e as faixas como sempre (contando com o menor tempo); clicar num horário abre o popover ali, com
+    // os tempos e o que acontece com cada um ("até 10:30", "↓ empurra 2" ou "não cabe"). Na sublista entra direto.
+    var ASK_DURS = [5, 10, 15, 30, 45, 60, 90, 120, 180];
+    function placeDur() { var p = S.placing; return !p ? 0 : Number(p.dur) > 0 ? p.dur : ASK_DURS[0]; } // pra desenhar onde dá pra clicar
+    function placeRoom(day, st) { // até onde vai o livre a partir de st (o próximo bloco, ou o fim do dia); null = st cai dentro de um bloco
+        var end = 1440, list = dayOthers(day, null);
+        for (var i = 0; i < list.length; i++) {
+            var a = list[i].start_min, z = a + list[i].duration;
+            if (a < st && z > st) return null;
+            if (a >= st && a < end) end = a;
+        }
+        return end;
+    }
+    function placeOpts(day, st) {
+        var end = placeRoom(day, st);
+        return ASK_DURS.map(function (d) {
+            if (end !== null && st + d <= end) return { d: d, kind: 'ok' };
+            var plan = end !== null && pushAllowed(day, st) ? pushPlanPc(day, st, d) : null;
+            return plan && plan.moves.length ? { d: d, kind: 'push', n: plan.moves.length } : { d: d, kind: 'nao' };
+        });
+    }
+    function askDurPc(day, st) {
+        var p = S.placing;
+        if (!p) return;
+        st = Math.max(0, Math.min(1435, Math.ceil(st / 5) * 5));
+        var opts = placeOpts(day, st);
+        if (!opts.some(function (o) { return o.kind !== 'nao'; })) return toast('Não cabe aqui: clique em outro horário.');
+        var at = S.agClickAt || { x: window.innerWidth / 2, y: window.innerHeight / 3 };
+        S.askDur = { day: day, st: st, p: p };
+        $('ag-dur-sub').textContent = (day === todayStr() ? 'Hoje' : dayLabel(day)) + ' · começa às ' + clock(st);
+        $('ag-dur-grid').innerHTML = opts.map(function (o) {
+            var note = o.kind === 'ok' ? 'até ' + clock(st + o.d) : o.kind === 'push' ? '↓ ' + pushN(o.n) : 'não cabe';
+            return '<button type="button" class="ag-dur-opt ' + o.kind + '" data-dur="' + o.d + '"' + (o.kind === 'nao' ? ' aria-disabled="true"' : '') +
+                ' title="' + (o.kind === 'push' ? 'Os blocos de baixo descem pra abrir espaço' : o.kind === 'nao' ? 'Não cabe aqui' : 'Colocar com ' + fxDur(o.d)) + '"><b>' + fxDur(o.d) + '</b><span>' + note + '</span></button>';
+        }).join('');
+        setTimeout(function () { // depois do clique que abriu (o clique fora fecha o popover)
+            if (S.placing !== p) return;
+            fxPopClose();
+            var pop = $('ag-dur-pop');
+            pop.classList.remove('hidden');
+            var w = pop.offsetWidth || 312, h = pop.offsetHeight || 220, left = Math.max(8, Math.min(at.x - w / 2, window.innerWidth - w - 8)), top = at.y + 12;
+            if (top + h > window.innerHeight - 8) top = Math.max(8, at.y - h - 12);
+            pop.style.left = left + 'px';
+            pop.style.top = top + 'px';
+            FXP.pop = pop; FXP.btn = null;
+            var first = pop.querySelector('.ag-dur-opt:not(.nao)');
+            if (first && first.focus) first.focus({ preventScroll: true });
+        }, 0);
+    }
+    async function askDurPick(d) { // o tempo escolhido no popover: coloca (se não der, a tarefa continua na mão, sem duração)
+        var a = S.askDur, p = a && a.p;
+        fxPopClose();
+        S.askDur = null;
+        if (!a || !p || S.placing !== p || !(d > 0)) return;
+        var o = placeOpts(a.day, a.st).filter(function (x) { return x.d === d; })[0];
+        if (!o || o.kind === 'nao') return toast('Não cabe aqui: escolha menos tempo ou outro horário.');
+        p.dur = d;
+        try { await placeHere(a.day, a.st); } finally { if (S.placing === p) { p.dur = null; renderAgenda(); } }
+    }
     async function placeHere(day, st) {
         var p = S.placing;
         if (!p || !isYmd(day)) return;
+        if (!(Number(p.dur) > 0)) return askDurPc(day, Number(st) || 0); // V40.52.0: tarefa das Listas: primeiro o "Quanto tempo?"
         st = Math.max(0, Math.min(Math.round(Number(st) || 0), 1440 - p.dur));
         var slot = st, plan = null;
         if (hits(dayOthers(day, null), st, p.dur)) { // V40.44.0: não cabe aqui → os de baixo descem só o necessário
@@ -4313,8 +4487,7 @@
     function renderRtMbs() {
         $('rt-f-mbs').innerHTML = S.rtEdit.mbs.map(function (t, i) {
             // V40.51.0 (Ficha): uma linha por item; a rotina é um modelo (o bloco começa desmarcado): pontinho, não caixa
-            return '<div class="fx-row fx-ckrow">' +
-                '<span class="fx-bul" aria-hidden="true"></span>' +
+            return '<div class="fx-row fx-ckrow">' + CK_GRIP + // V40.52.0: a alcinha ⋮⋮ no lugar do pontinho (arrastar muda a ordem)
                 '<input data-rt-mb="' + i + '" value="' + esc(t) + '" maxlength="200" class="fx-ckin outline-none" aria-label="Item ' + (i + 1) + ' da checklist">' +
                 '<button type="button" data-rt-mb-del="' + i + '" class="fx-x" aria-label="Tirar o item"><i class="ph ph-x"></i></button>' +
                 '</div>';
@@ -4498,10 +4671,12 @@
         ntClose();
         await patchRow('notas', id, { deleted: true }, 'Nota apagada');
         renderNotas();
-        // V40.22.0: igual ao app, os blocos que vinculavam a nota soltam o vínculo
-        Object.keys(S.blocos).forEach(function (k) {
-            var b = S.blocos[k];
-            if (b && !b.deleted && noteIdsOf(b).indexOf(id) >= 0) setNoteLinks(b.id, noteIdsOf(b).filter(function (x) { return x !== id; }));
+        // V40.22.0: igual ao app, os blocos que vinculavam a nota soltam o vínculo (V40.52.0: e as tarefas das Listas)
+        ['blocos', 'tarefas'].forEach(function (kind) {
+            Object.keys(S[kind]).forEach(function (k) {
+                var b = S[kind][k];
+                if (b && !b.deleted && noteIdsOf(b).indexOf(id) >= 0) setNoteLinks(b.id, noteIdsOf(b).filter(function (x) { return x !== id; }), undefined, kind);
+            });
         });
     }
 
@@ -5428,7 +5603,7 @@
         Object.keys(ZOOM).forEach(function (area) {
             var c = ZOOM[area], el = $(c.el), W = zoomWidth(area);
             if (!W) return; // escondida: arruma quando aparecer
-            var n = zoomN(area), z = zoomScale(area, n), classic = area === 'agenda' && n >= 7; // Semana com 7 dias: como sempre foi
+            var n = zoomN(area), z = zoomScale(area, n), classic = area === 'agenda'; // V40.52.0: a Semana tem só os N dias da tela (enchem a largura; era 7 com rolagem pro lado)
             var avail = W - 2 * zoomPad() * z - (classic ? 0 : PEEK);
             var colW = (avail - (n - 1) * c.gap * z - (classic ? 0 : c.gap * z)) / n; // largura que aparece na tela
             el.style.zoom = z === 1 ? '' : String(Math.round(z * 1000) / 1000);
@@ -5457,6 +5632,7 @@
         var first = pitch0 > 0 ? Math.round(sc.scrollLeft / pitch0) : 0; // a coluna que estava no começo da tela
         S.zoom[area] = n;
         try { if (n === zoomDefault(area)) localStorage.removeItem(c.key); else localStorage.setItem(c.key, String(n)); } catch (e) {}
+        if (area === 'agenda') return renderAgenda(); // V40.52.0: a Semana passa a ter n dias (o renderAgenda arruma as larguras)
         applyZoom();
         var pitch1 = cols.length > 1 ? cols[1].getBoundingClientRect().left - cols[0].getBoundingClientRect().left : 0;
         if (pitch1 > 0) sc.scrollLeft = first * pitch1; // continua vendo a mesma lista (ou dia) no começo
@@ -5505,7 +5681,7 @@
     function renderCal() {
         var ag = CAL.ag, today = todayStr(), anchor = S.agAnchor || today;
         var sel = ag ? (S.agView === 'day' ? anchor : '') : (CAL.input ? $(CAL.input).value : '');
-        var w0 = ag && S.agView !== 'day' ? weekStart(anchor) : '', w6 = w0 ? addDays(w0, 6) : '', dots = ag ? agBlockDays() : null;
+        var w0 = ag && S.agView !== 'day' ? anchor : '', w6 = w0 ? addDays(w0, agWinN() - 1) : '', dots = ag ? agBlockDays() : null; // V40.52.0: a faixa marca os N dias da Semana
         var dow = (new Date(CAL.y, CAL.m, 1, 12).getDay() + 6) % 7, days = new Date(CAL.y, CAL.m + 1, 0, 12).getDate();
         var nav = function (dir, icon, label) { return '<button type="button" data-cal-nav="' + dir + '" class="w-8 h-8 rounded-lg hover:bg-zinc-100 flex items-center justify-center text-zinc-600" aria-label="' + label + '"><i class="ph ' + icon + '"></i></button>'; };
         var html = '<div class="flex items-center gap-1 mb-2">' + nav(-1, 'ph-caret-left', 'Mês anterior') +
@@ -5539,7 +5715,7 @@
         calShow(btn);
     }
     function openAgCal(btn) { // V40.50.0: o mês do dia aberto na Agenda (na Semana, o da quinta: o mês que tem mais dias dela)
-        var d = parseYmd(S.agView === 'day' ? (S.agAnchor || todayStr()) : addDays(weekStart(S.agAnchor || todayStr()), 3));
+        var d = parseYmd(S.agView === 'day' ? (S.agAnchor || todayStr()) : addDays(S.agAnchor || todayStr(), Math.floor((agWinN() - 1) / 2))); // V40.52.0: o mês do dia do meio da Semana
         CAL.input = null; CAL.ag = true; CAL.y = d.getFullYear(); CAL.m = d.getMonth();
         calShow(btn);
         btn.setAttribute('aria-expanded', 'true');
@@ -5569,7 +5745,8 @@
             user_id: S.uid, id: newId('bl_', 'tarefas'), column_id: listId, title: title, duration: Number.isFinite(dur) ? dur : (Number(b.duration) || 30),
             tag_id: ed.tag || null, microblocks: normMbs(ed.mbs).map(function (m) { return { title: m.title, done: false }; }),
             position: maxPos('tarefas') + STEP, color: ed.color || null, archived: false, deleted: false,
-            goal_id: goalKeep(ed.goal) // V40.34.0
+            goal_id: goalKeep(ed.goal), // V40.34.0
+            linked_note_ids: noteIdsOf(b) // V40.52.0: as notas voltam com ela
         };
         closeTask();
         if (!(await insertRow('tarefas', task))) return; // não entrou na lista: o bloco continua na agenda
@@ -5602,7 +5779,7 @@
             var paint = hex6(r.color);
             return '<div class="flex items-center gap-3 p-3 bg-zinc-50 border border-zinc-200 rounded-xl"' + (paint ? ' style="border-left:5px solid ' + paint + '"' : '') + '>' +
                 '<div class="min-w-0 flex-1"><p class="text-[13.5px] font-semibold text-zinc-800 truncate">' + (esc(r.title) || 'Sem nome') + '</p>' +
-                '<p class="text-[11.5px] text-zinc-500 truncate">' + where + ' · ' + fmtDur(r.duration) + '</p></div>' +
+                '<p class="text-[11.5px] text-zinc-500 truncate">' + where + (x.kind === 'blocos' ? ' · ' + fmtDur(r.duration) : '') + '</p></div>' + // V40.52.0: a tarefa não tem duração
                 '<button data-unarchive="' + x.kind + '|' + esc(r.id) + '" class="shrink-0 text-[12.5px] font-semibold text-focus border border-zinc-200 bg-white hover:bg-zinc-50 px-3 py-1.5 rounded-lg">Desarquivar</button>' +
                 '<button data-delarch="' + x.kind + '|' + esc(r.id) + '" class="shrink-0 w-8 h-8 rounded-lg flex items-center justify-center text-red-600 hover:bg-red-50" aria-label="Apagar de vez"><i class="ph ph-trash"></i></button></div>';
         }).join('') : '<p class="py-10 text-center text-sm text-zinc-500">Nada arquivado. Pra arquivar, abra uma tarefa ou um bloco e clique em Arquivar.</p>';
@@ -6775,6 +6952,8 @@
         $('rt-f-more-pop').addEventListener('click', function () { fxPopClose(); }, true);
         $('fn-f-more-pop').addEventListener('click', function () { fxPopClose(); }, true);
         $('mt-f-more-pop').addEventListener('click', function () { fxPopClose(); }, true);
+        ckDrag($('f-mbs'), function () { return S.editing && S.editing.mbs; }, function () { if (S.editing) renderMbs(); }); // V40.52.0
+        ckDrag($('rt-f-mbs'), function () { return S.rtEdit && S.rtEdit.mbs; }, function () { if (S.rtEdit) renderRtMbs(); });
         $('rt-f-mbs').addEventListener('input', function (e) {
             var i = e.target.dataset.rtMb;
             if (i != null && S.rtEdit) S.rtEdit.mbs[Number(i)] = e.target.value;
@@ -6834,7 +7013,7 @@
         $('cfg-backup').addEventListener('click', saveBackup); // V40.41.0
         $('cfg-per-name').addEventListener('keydown', function (e) { if (e.key === 'Enter' && !e.isComposing) { e.preventDefault(); cfgPerAdd(); } });
         $('cfg-pers').addEventListener('click', function (e) { var b = e.target.closest('[data-per-del]'); if (b) cfgPerDel(b.dataset.perDel); });
-        $('ag-new').addEventListener('click', function () { var ws = weekStart(S.agAnchor || todayStr()), t = todayStr(); openNewBlock(S.agView === 'day' ? S.agAnchor : (t >= ws && t <= addDays(ws, 6) ? t : ws)); }); // V40.29.0: semana de segunda a domingo
+        $('ag-new').addEventListener('click', function () { var ws = S.agAnchor || todayStr(), t = todayStr(); openNewBlock(S.agView === 'day' ? S.agAnchor : (t >= ws && t <= addDays(ws, agWinN() - 1) ? t : ws)); }); // V40.52.0: os N dias da Semana
         $('f-schedule').addEventListener('click', function () { if ($('f-sched').classList.contains('hidden')) openSched(); else document.querySelector('[data-date-for="f-sched-date"]').focus(); });
         $('f-hand').addEventListener('click', function () { startPlacing(formAsSource()); });
         $('f-sched-hand').addEventListener('click', function () { startPlacing(formAsSource()); });
@@ -6897,6 +7076,13 @@
         $('f-sched-date').addEventListener('change', function () { if (isYmd(this.value)) setTimeVal('f-sched-time', clock(suggestStart(this.value))); renderSchedInfo(); });
         $('f-sched-time').addEventListener('input', renderSchedInfo);
         $('f-dur').addEventListener('change', function () { if (!$('f-sched').classList.contains('hidden')) renderSchedInfo(); });
+        $('f-sched-dur').addEventListener('change', renderSchedInfo); // V40.52.0
+        $('ag-dur-grid').addEventListener('click', function (e) { // V40.52.0: "Quanto tempo?"
+            var b = e.target.closest('[data-dur]');
+            if (!b) return;
+            if (b.getAttribute('aria-disabled') === 'true') return toast('Não cabe aqui: escolha menos tempo.');
+            askDurPick(Number(b.dataset.dur));
+        });
         $('f-sched').addEventListener('keydown', function (e) { if (e.key === 'Enter' && e.target.tagName === 'SELECT') { e.preventDefault(); scheduleTask(); } });
         // calendário e hora próprios
         document.addEventListener('click', function (e) {
@@ -7090,7 +7276,7 @@
             try { localStorage.setItem('faz_pc_ag_hidedone', S.agHideDone ? '1' : '0'); } catch (e) {}
             renderAgenda();
         });
-        function agMove(sign) { S.agAnchor = addDays(S.agAnchor || todayStr(), sign * (S.agView === 'week' ? 7 : 1)); S.agScrolled = null; renderAgenda(); }
+        function agMove(sign) { S.agAnchor = addDays(S.agAnchor || todayStr(), sign * (S.agView === 'week' ? agWinN() : 1)); S.agScrolled = null; renderAgenda(); } // V40.52.0: na Semana, os N dias da tela
         // V40.19.0: setas ← → do teclado. Agenda: semana (ou dia) anterior/seguinte; Listas: uma lista pro lado; Finanças: mês.
         // Não fazem nada com o cursor num campo, com janela, menu ou calendário aberto, no meio de um arraste ou com Alt/Ctrl/Shift.
         // (anyLayerOpen saiu daqui na V40.25.0: o Desfazer também usa)
@@ -7152,6 +7338,8 @@
         $('ag-today').addEventListener('click', function () { S.agAnchor = todayStr(); S.agScrolled = null; S.agWeekShown = null; renderAgenda(); }); // V40.29.0: S.agWeekShown = null rola até hoje
         $('ag-timeline').addEventListener('mousedown', dgDown); // V40.14.0: arrastar e esticar blocos na régua do Dia
         $('agenda').addEventListener('click', function (e) {
+            var cr = !(e.clientX || e.clientY) && e.target && e.target.getBoundingClientRect ? e.target.getBoundingClientRect() : null; // clique pelo teclado (Enter): no meio do botão
+            S.agClickAt = cr ? { x: cr.left + cr.width / 2, y: cr.bottom } : { x: e.clientX, y: e.clientY }; // V40.52.0: o "Quanto tempo?" abre onde foi o clique
             if (S.agNoClick) { S.agNoClick = false; return; } // V40.14.0: o clique que sobra depois de soltar um arraste não faz nada
             if (e.detail > 1) return; // V40.25.1: o 2º clique de um clique duplo não age de novo (o duplo clique tem o dele, logo abaixo)
             var dayBtn = e.target.closest('.ag-day-btn');
@@ -7403,7 +7591,14 @@
         $('zoom-reset').addEventListener('click', function () { setZoom(0); });
         $('board').addEventListener('wheel', zoomWheel, { passive: false });
         var zoomResizeT = null; // V40.20.0: as colunas preenchem a largura: mudou o tamanho da janela, recalcula
-        window.addEventListener('resize', function () { clearTimeout(zoomResizeT); zoomResizeT = setTimeout(applyZoom, 120); });
+        window.addEventListener('resize', function () {
+            clearTimeout(zoomResizeT);
+            zoomResizeT = setTimeout(function () {
+                // V40.52.0: a Semana tem os N dias que cabem; mudou quantos cabem, desenha de novo (com o número novo de dias)
+                if (S.tab === 'agenda' && S.agView === 'week' && $('ag-cols').querySelectorAll('.ag-list').length !== agWinN()) return renderAgenda();
+                applyZoom();
+            }, 120);
+        });
         $('ag-week').addEventListener('wheel', zoomWheel, { passive: false });
         // V40.20.0: Assistente
         $('as-chips').addEventListener('click', function (e) {

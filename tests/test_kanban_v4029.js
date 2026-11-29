@@ -3,7 +3,7 @@
 // com os mesmos dados e o mesmo relógio (domingo 15/11/2026, 21:00), mostram os mesmos números em Hoje, 7 e 30 dias;
 // (C) visão Dia usa o dia aberto; dia sem nada; (D) arquivado não conta, tag apagada vira "Excluída", os filtros da
 // Agenda não mudam nada, o que chega da nuvem atualiza a janela aberta; (E) Esc, Fechar e fundo; nome com HTML fica texto;
-// (F) a Semana é sempre de segunda a domingo ("Hoje", setas, "Novo bloco", voltando do Dia).
+// (F) a Semana é uma janela de 7 dias a partir do dia de referência (V40.52.0; era de segunda a domingo) ("Hoje", setas, "Novo bloco", voltando do Dia).
 // Uso: TZ='America/Sao_Paulo' node test_kanban_v4029.js <repo> <backup.json>
 const fs = require('fs');
 const path = require('path');
@@ -98,7 +98,8 @@ server.storedSession = { access_token: 'tok', user: { id: UID, email: 'pessoa@te
   // ======================================================================================================
   console.log('\nC) Visão Dia e dia sem nada:');
   press(d.body, 'Escape'); await sleep(20);
-  // a Semana de hoje (domingo 15/11) vai de segunda 09/11 a domingo 15/11: o dia 13 está nela
+  // V40.52.0: a Semana são 7 dias a partir de hoje (15 a 21/11); a seta pra trás mostra 08 a 14, com o dia 13
+  click($('ag-prev')); await sleep(40);
   click(d.querySelector(`#ag-cols .ag-day-btn[data-day="2026-11-13"]`)); await sleep(60);
   ok(T($('ag-label')) === 'Sexta, 13 de novembro', 'visão Dia no dia 13 (' + T($('ag-label')) + ')');
   click($('ag-rep')); tab('today'); await sleep(10);
@@ -162,25 +163,27 @@ server.storedSession = { access_token: 'tok', user: { id: UID, email: 'pessoa@te
   press(d.body, 'Escape');
 
   // ======================================================================================================
-  console.log('\nF) A Semana é sempre de segunda a domingo:');
+  // V40.52.0 (escolha dele em 29/11, "PC e celular"): a Semana é uma janela de 7 dias a partir do dia de referência
+  // (era de segunda a domingo, V40.29.0); as setas andam 7 (ou os N dias do zoom)
+  console.log('\nF) A Semana é uma janela de 7 dias (V40.52.0; era de segunda a domingo):');
   const dias = () => [...d.querySelectorAll('#ag-cols .ag-list')].map((l) => l.dataset.day);
   click(d.querySelector('.ag-view[data-view="week"]')); click($('ag-today')); await sleep(60);
-  ok(T($('ag-label')) === '9 a 15 de nov' && dias().join() === '2026-11-09,2026-11-10,2026-11-11,2026-11-12,2026-11-13,2026-11-14,2026-11-15', 'domingo 15/11, "Hoje": de segunda 09 a domingo 15 ("' + T($('ag-label')) + '"), não de hoje até o domingo seguinte');
-  ok(/Hoje/.test(T(d.querySelector('#ag-cols section:last-child .ag-day-btn'))) && /^Dom/.test(T(d.querySelector('#ag-cols section:last-child .ag-day-btn'))), 'hoje (domingo) é a última coluna, com o selo "Hoje"');
+  ok(T($('ag-label')) === '15 a 21 de nov' && dias().join() === '2026-11-15,2026-11-16,2026-11-17,2026-11-18,2026-11-19,2026-11-20,2026-11-21', 'domingo 15/11, "Hoje": de hoje (15) até sábado 21 ("' + T($('ag-label')) + '"), não mais de segunda a domingo');
+  ok(/Hoje/.test(T(d.querySelector('#ag-cols section:first-child .ag-day-btn'))) && /^Dom/.test(T(d.querySelector('#ag-cols section:first-child .ag-day-btn'))), 'hoje (domingo) é a primeira coluna, com o selo "Hoje"');
   click($('ag-new')); await sleep(30);
-  ok($('f-date').value === '2026-11-15', '"Novo bloco" na semana de hoje: já vem em hoje');
+  ok($('f-date').value === '2026-11-15', '"Novo bloco" com hoje na tela: já vem em hoje');
   press(d.body, 'Escape'); await sleep(30);
   click($('ag-next')); await sleep(40);
-  ok(T($('ag-label')) === '16 a 22 de nov' && dias()[0] === '2026-11-16' && dias()[6] === '2026-11-22', 'seta pra frente: segunda 16 a domingo 22');
+  ok(T($('ag-label')) === '22 a 28 de nov' && dias()[0] === '2026-11-22' && dias()[6] === '2026-11-28', 'seta pra frente: os 7 dias seguintes (22 a 28)');
   click($('ag-new')); await sleep(30);
-  ok($('f-date').value === '2026-11-16', '"Novo bloco" numa semana sem hoje: vem na segunda');
+  ok($('f-date').value === '2026-11-22', '"Novo bloco" sem hoje na tela: vem no primeiro dia');
   press(d.body, 'Escape'); await sleep(30);
-  click(d.querySelector('#ag-cols .ag-day-btn[data-day="2026-11-19"]')); await sleep(40);
-  ok(T($('ag-label')) === 'Quinta, 19 de novembro', 'clicou no nome da quinta: abre o Dia');
+  click(d.querySelector('#ag-cols .ag-day-btn[data-day="2026-11-26"]')); await sleep(40);
+  ok(T($('ag-label')) === 'Quinta, 26 de novembro', 'clicou no nome da quinta: abre o Dia');
   click($('ag-next')); click($('ag-next')); click($('ag-next')); click($('ag-next')); await sleep(40);
-  ok(T($('ag-label')) === 'Segunda, 23 de novembro', 'andou 4 dias no Dia (segunda 23)');
+  ok(T($('ag-label')) === 'Segunda, 30 de novembro', 'andou 4 dias no Dia (segunda 30)');
   click(d.querySelector('.ag-view[data-view="week"]')); await sleep(40);
-  ok(dias()[0] === '2026-11-23' && T($('ag-label')) === '23 a 29 de nov', 'voltou pra Semana: a semana desse dia, de segunda a domingo');
+  ok(dias()[0] === '2026-11-30' && dias().length === 7 && T($('ag-label')) === '30 de nov a 6 de dez', 'voltou pra Semana: 7 dias a partir desse dia ("' + T($('ag-label')) + '")');
 
   ok(!errors.length && !P.errors.length, 'nenhum erro nas duas telas' + ([...errors, ...P.errors].length ? ': ' + [...errors, ...P.errors].slice(0, 2).join(' | ') : ''));
   console.log(`\n==== RESULTADO: ${pass} passaram, ${fail} falharam ====`);

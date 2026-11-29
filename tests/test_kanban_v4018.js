@@ -205,9 +205,10 @@ server.insert('financas', UID, { id: 'fin_tag4', title: 'Despesa com tag', amoun
   click($('tab-agenda'));
   ok(visible('zoom-ctl') && lbl() === '7 dias' && !$('ag-cols').classList.contains('zoomed') && za() === '', 'na Semana o normal são os 7 dias, do jeito de sempre');
   click($('zoom-in'));
-  ok(lbl() === '6 dias' && $('ag-cols').classList.contains('zoomed') && za() === '1.06' && w.localStorage.getItem('faz_pc_dias_por_tela') === '6' && $('columns').style.zoom === '', '+ na Semana: 6 dias por tela, mais largos; as Listas não mudam');
+  // V40.52.0: a Semana tem só os N dias da tela (enchem a largura, sem rolar pro lado: sem o .zoomed)
+  ok(lbl() === '6 dias' && !$('ag-cols').classList.contains('zoomed') && $('ag-cols').querySelectorAll('.ag-list').length === 6 && za() === '1.06' && w.localStorage.getItem('faz_pc_dias_por_tela') === '6' && $('columns').style.zoom === '', '+ na Semana: 6 dias (a janela), mais largos; as Listas não mudam');
   click($('zoom-in')); click($('zoom-in')); click($('zoom-in'));
-  ok(lbl() === '3 dias' && za() === '1.24', '3 dias por tela (letra no máximo de 24% maior)');
+  ok(lbl() === '3 dias' && za() === '1.24' && $('ag-cols').querySelectorAll('.ag-list').length === 3, '3 dias por tela (letra no máximo de 24% maior; 3 colunas)');
   ok(wheel($('ag-week'), 100, true) && lbl() === '4 dias', 'Ctrl + rodinha também na Semana');
   click(d.querySelector('.ag-view[data-view="day"]'));
   ok(!visible('zoom-ctl') && !wheel($('ag-day'), 100, true), 'na visão Dia não tem zoom (a régua das horas usa o tamanho real)');

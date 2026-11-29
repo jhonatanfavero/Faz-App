@@ -318,11 +318,11 @@
     R.listas = function (snap) {
         var ts = snap.tasks || [];
         if (!ts.length) return { text: 'Suas listas estão vazias.', items: [], footer: '' };
+        // V40.52.0: as tarefas das Listas não têm mais duração (ela é escolhida ao pôr num horário): só quantas são
         var by = {}, order = [];
-        ts.forEach(function (t) { var k = t.list || 'Geral'; if (!by[k]) { by[k] = { n: 0, m: 0 }; order.push(k); } by[k].n++; by[k].m += Number(t.dur) || 0; });
-        var total = ts.reduce(function (a, t) { return a + (Number(t.dur) || 0); }, 0);
-        var items = order.map(function (k) { return { label: k, sub: plural(by[k].n, 'tarefa', 'tarefas') + ' · ' + dur(by[k].m), tone: '', ref: null }; });
-        return { text: 'Você tem ' + plural(ts.length, 'tarefa', 'tarefas') + ' nas Listas (' + dur(total) + ' de trabalho).', items: items, footer: 'Pra levar uma tarefa pra agenda: botão de agendar ou a mão, no cartão.' };
+        ts.forEach(function (t) { var k = t.list || 'Geral'; if (!by[k]) { by[k] = { n: 0 }; order.push(k); } by[k].n++; });
+        var items = order.map(function (k) { return { label: k, sub: plural(by[k].n, 'tarefa', 'tarefas'), tone: '', ref: null }; });
+        return { text: 'Você tem ' + plural(ts.length, 'tarefa', 'tarefas') + ' nas Listas.', items: items, footer: 'Pra levar uma tarefa pra agenda: botão de agendar ou a mão, no cartão (o tempo você escolhe no horário).' };
     };
     // V40.21.0: metas de verdade (o retrato vem pronto do metas.js: progresso, estrelas, sequência e nível)
     R.metas = function (snap) {

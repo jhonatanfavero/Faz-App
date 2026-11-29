@@ -1007,15 +1007,23 @@ window.agFilterManageTags = function() { closeAgFilter(); openTagsSheet(); };
 // =====================================================
 // V40.49.0 — SEMANA EM TIRA (escolha dele em 26/11) e o ⋯ da agenda
 // =====================================================
-// Embaixo da data, os 7 dias da semana do dia aberto (segunda a domingo, como a Semana do PC): tocar vai pro dia;
-// arrastar a tira pro lado troca a semana. A bolinha diz que o dia tem bloco. Com 2 ou 3 dias na tela, os dias que
-// aparecem ficam acesos. O "Hoje" do lado da data é um selo (já é hoje) ou um botão (volta pra hoje).
-function agWeekStart(d) { const s = new Date(d.getFullYear(), d.getMonth(), d.getDate()); s.setDate(s.getDate() - ((s.getDay() + 6) % 7)); return s; }
+// Embaixo da data, 7 dias: tocar vai pro dia; arrastar a tira pro lado anda 7 dias. A bolinha diz que o dia tem bloco.
+// Com 2 ou 3 dias na tela, os dias que aparecem ficam acesos. O "Hoje" do lado da data é um selo (já é hoje) ou um botão
+// (volta pra hoje). V40.52.0 (escolha dele em 29/11, "PC e celular"): a tira não é mais de segunda a domingo; são 7
+// dias a partir do dia aberto (abrindo o app, de hoje). Tocar num dia dela não mexe na tira; ela só anda quando o dia
+// aberto sai dela (arrastar a tira, deslizar a agenda, o calendário, o Hoje), e aí começa nele.
+function agWeekStart(d) { const s = new Date(d.getFullYear(), d.getMonth(), d.getDate()); s.setDate(s.getDate() - ((s.getDay() + 6) % 7)); return s; } // (a segunda da semana: o calendário do mês usa)
 function agDs(d) { return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0'); }
+var agwStart = null; // o 1º dia da tira ('AAAA-MM-DD')
+function agStripStart() {
+    const ds = getActiveDateStr();
+    if (!agwStart || ds < agwStart || ds > addDaysToDateStr(agwStart, 6)) agwStart = ds;
+    return new Date(agwStart + 'T12:00:00');
+}
 function renderAgWeek() {
     const box = document.getElementById('header-filters-row');
     if (!box) return;
-    const ini = agWeekStart(activeDateObj), hoje = getTodayStr(), abertos = tlMultiDays();
+    const ini = agStripStart(), hoje = getTodayStr(), abertos = tlMultiDays();
     const sel = abertos.length ? abertos : [getActiveDateStr()];
     const comBloco = new Set((db || []).filter(b => b && b.date && b.type !== 'empty').map(b => b.date));
     let html = '';
@@ -1066,6 +1074,7 @@ function agTodayChip(isToday) {
         if (Math.abs(dx) < 40 || Math.abs(dx) < Math.abs(dy) * 1.5 || Date.now() - a.t > 800) return;
         moved = true; // o "clique" que vem depois do arrasto não abre o dia
         setTimeout(() => { moved = false; }, 400);
+        if (agwStart) agwStart = addDaysToDateStr(agwStart, dx < 0 ? 7 : -7); // V40.52.0: a tira anda junto (o dia aberto continua no mesmo lugar dela)
         agShiftDays(dx < 0 ? 7 : -7);
     }, { passive: true });
 })();
@@ -1339,10 +1348,10 @@ function tlMiniGap(ds, start, dur) {
     el.dataset.gapDate = ds;
     el.dataset.gapStart = String(start);
     if (pendingIntent) {
-        if (dur >= pendingIntent.duration) {
+        if (dur >= handDur()) {
             el.classList.add('drop', 'animate-pulse-drop');
             if (dur >= 25) el.innerHTML = '<i class="ph ph-hand-pointing"></i>';
-            el.onclick = (e) => { e.stopPropagation(); performEncaixeMatematico(start, dur, false, ds); };
+            el.onclick = (e) => { e.stopPropagation(); handGap(start, start + dur, ds, false); };
             perZonesInto(el, start, start + dur, ds, true); // V40.43.0: uma parte por período, com a cor dele
         } else if (dur >= 10 && (perZonesInto(el, start, start + dur, ds, true) || pushFieldInto(el, start, start + dur, ds, true))) {
             el.classList.add('drop'); // V40.44.0: cabe descendo os de baixo
@@ -1418,6 +1427,7 @@ function tlRenderMulti() {
     tlDayhead(days);
     const hint = document.getElementById('floating-hint');
     if (hint) hint.textContent = pendingIntent && container.querySelector('.tl-push') ? 'Toque num espaço livre (ou num ↓) de um dos dias' : 'Toque num espaço livre de um dos dias'; // V40.44.0
+    floatSync(); // V40.52.0
     blkDragSetup(); // V40.31.0: segurar um bloco e arrastar pra outro dia
 }
 
@@ -1463,12 +1473,14 @@ function agSwipeOk() { return !showOnlyDelayed && !showOnlyCompleted && !(search
         if (!s || !agSwipeOk() || blkDrag || isPhysicsBusy || subDrag || mbDragActive) return; // V40.31.0: soltar um bloco arrastado não anda o dia
         const dx = s.lx - s.x, dy = s.ly - s.y;
         if (Math.abs(dx) < 60 || Math.abs(dx) < Math.abs(dy) * 1.6 || Date.now() - s.t > 700) return;
-        agShiftDays(dx < 0 ? 1 : -1);
+        const n = tlMulti() ? tlDays : 1; // V40.52.0: anda os dias que estão na tela (2 ou 3; com 1, um)
+        agShiftDays(dx < 0 ? n : -n);
     }, { passive: true });
 })();
 function tlTakeSlot() { const sl = sheetSlot; sheetSlot = null; tlSlotLabel(); return sl; }
 function tlPlaceAt(sl) {
     if (!sl || !pendingIntent || (sl.date !== getActiveDateStr() && !tlMultiDays().includes(sl.date))) return;
+    if (handAsks()) return askDur(sl.start, sl.date); // V40.52.0 (o + sempre leva duração; por garantia)
     let start = sl.start, room = sl.dur;
     const d = pendingIntent.duration;
     if (d > room && sl.gap && sl.gap.b - sl.gap.a >= d) { start = sl.gap.b - d; room = d; } // V40.25.1: tocou perto do fim do vago: encosta no próximo bloco
@@ -1649,6 +1661,7 @@ function renderTimeline() {
     const pills = pendingIntent && !!container.querySelector('.tl-push');
     if (hint) hint.textContent = pendingIntent && subCanDrop() && dailyDb.some(b => isSublist(b) && agVisible(b)) ? (pills ? 'Toque num espaço livre, numa sublista ou num ↓' : 'Toque num espaço livre ou numa sublista') :
         pills ? 'Toque num espaço livre ou num ↓ entre os blocos' : 'Toque num espaço livre';
+    floatSync(); // V40.52.0
 }
 
 // V40.2.6: Renderiza resultados de busca de TODOS os dias como lista
@@ -1797,9 +1810,9 @@ function drawBlock(block) {
         el.className += ' bg-hatched border border-dashed items-center justify-center text-center tl-gap';
         const range = `${formatClock(block.startMin)}–${formatClock(block.startMin + block.duration)}`;
         if (pendingIntent) {
-            if (block.duration >= pendingIntent.duration) {
+            if (block.duration >= handDur()) {
                 el.classList.add('border-black/20', 'animate-pulse-drop', 'cursor-pointer', 'z-30');
-                el.onclick = () => performEncaixeMatematico(block.startMin, block.duration);
+                el.onclick = () => handGap(block.startMin, block.startMin + block.duration, getActiveDateStr(), false);
                 el.innerHTML = `<span class="tl-gap-txt text-app-focus"><i class="ph ph-hand-pointing"></i>Soltar aqui · ${range}</span>`;
                 perChipsInto(el, block.startMin, block.startMin + block.duration, getActiveDateStr()); // V40.43.0: uma parte por período
             } else if (perChipsInto(el, block.startMin, block.startMin + block.duration, getActiveDateStr()) ||
@@ -1818,9 +1831,9 @@ function drawBlock(block) {
     else if (block.type === 'empty') {
         el.className += ' bg-hatched border border-dashed items-center justify-center text-center';
         if (pendingIntent) {
-            if (block.duration >= pendingIntent.duration) {
+            if (block.duration >= handDur()) {
                 el.classList.add('border-black/20', 'animate-pulse-drop', 'cursor-pointer', 'z-30');
-                el.onclick = () => performEncaixeMatematico(block.startMin, block.duration);
+                el.onclick = () => handGap(block.startMin, block.startMin + block.duration, getActiveDateStr(), false);
                 el.innerHTML = `<i class="ph ph-hand-pointing ${block.duration < 15 ? 'text-xs' : 'text-2xl mb-1'} text-app-focus drop-shadow-md"></i> ${!isSmall ? `<span class="text-[10px] font-bold text-app-focus uppercase tracking-widest">Soltar Aqui</span>` : ''}`;
                 perZonesInto(el, block.startMin, block.startMin + block.duration, getActiveDateStr()); // V40.43.0: uma parte por período, com a cor dele
             } else if (block.duration >= 10 && (perZonesInto(el, block.startMin, block.startMin + block.duration, getActiveDateStr()) ||
@@ -2122,7 +2135,7 @@ function subCardToList(b, card) {
     backlogDb.push({
         id: 'bl_' + Date.now() + '_' + Math.random().toString(36).slice(2, 7),
         title: card.title || 'Sem nome',
-        duration: Number(card.duration) > 0 ? Number(card.duration) : 30,
+        ...(Number(card.duration) > 0 ? { duration: Number(card.duration) } : {}), // V40.52.0: tarefa sem duração não ganha 30 min
         tagId: card.tagId || null,
         microblocks: (card.microblocks || []).map(m => ({ title: m.title, done: false })),
         ...(fazCardColor(card.color) ? { color: fazCardColor(card.color) } : {}),
@@ -2239,12 +2252,21 @@ function drawSublist(el, b, heightPx, isSearching) {
     enablePhysics(el, b);
 }
 
-window.dropIntoSublist = function(bid, e) {
+window.dropIntoSublist = function(bid, e, sure) {
     if (e && e.stopPropagation) e.stopPropagation();
     const b = db.find(x => x.id === bid);
     if (!isSublist(b) || !subCanDrop()) return;
     if (b.cards.length >= SUB_MAX) return showToast(`Uma sublista cabe até ${SUB_MAX} cartões.`);
     const p = pendingIntent;
+    // V40.52.0: tarefa com nota vinculada pergunta antes (cartão de sublista não tem nota), como o bloco que entra nela
+    const nn = (p.linkedNoteIds || []).filter(nid => notesDb.some(x => x.id === nid)).length;
+    if (nn && !sure) {
+        askGoalConfirm('Colocar na sublista?', nn === 1
+            ? 'Esta tarefa tem 1 nota vinculada. No cartão da sublista ela não fica vinculada (continua nas Notas).'
+            : `Esta tarefa tem ${nn} notas vinculadas. No cartão da sublista elas não ficam vinculadas (continuam nas Notas).`,
+            'Colocar na sublista', () => dropIntoSublist(bid, null, true), 'neutral');
+        return;
+    }
     b.cards.push(subCardFrom(p));
     subSyncDone(b); // entrou cartão por fazer: a sublista deixa de estar concluída
     saveDb();
@@ -2343,10 +2365,12 @@ function renderSubCardMbs() {
     if (!ed) return;
     document.getElementById('sub-card-mbs').innerHTML = ed.mbs.map((m, i) => `
         <div class="fx-row fx-ckrow">
+            ${CK_GRIP}
             <button type="button" onclick="toggleSubCardMb(${i})" class="fx-ck${m.done ? ' on' : ''}" aria-pressed="${m.done ? 'true' : 'false'}" aria-label="${m.done ? 'Desmarcar o item' : 'Marcar o item como feito'}"><i class="ph-bold ph-check"></i></button>
             <span class="fx-cktx${m.done ? ' done' : ''}">${escapeHtml(m.title)}</span>
             <button type="button" onclick="removeSubCardMb(${i})" class="fx-x" aria-label="Tirar o item"><i class="ph ph-x"></i></button>
         </div>`).join('');
+    fxCkDragOn('sub-card-mbs', () => subCardEdit && subCardEdit.mbs, null, renderSubCardMbs); // V40.52.0
     const sec = document.getElementById('sub-card-ck-sec'), done = ed.mbs.filter(m => m.done).length;
     if (sec) sec.textContent = done ? `Checklist · ${done} de ${ed.mbs.length}` : 'Checklist';
 }
@@ -2960,6 +2984,141 @@ function blkDragEnd(e) {
     if (!done) renderTimeline();
 }
 
+// =====================================================
+// V40.52.0 — ARRASTAR OS ITENS DO CHECKLIST (Rotinas, Ficha da tarefa e cartão da sublista)
+// =====================================================
+// Pedido dele (29/11, 15h41): "dentro das rotinas, quando a gente adiciona os itens do checklist, eu quero poder
+// arrastar eles para cima e para baixo para mudar a ordem, tanto ali quanto nos cartões". Cada item ganha a alcinha ⋮⋮
+// na frente: segurar nela e arrastar leva o item (os outros abrem espaço); soltar muda a ordem no rascunho do
+// formulário (vale no Salvar, como o resto). No bloco da agenda o checklist já arrastava (V40.3.2: segurar o item).
+// O PC faz igual (kanban.html, ckDrag).
+var CK_GRIP = '<span class="fx-grip" data-ck-grip aria-hidden="true"><i class="ph-bold ph-dots-six-vertical"></i></span>';
+// boxId: a caixa dos itens (.fx-ckrow); list(): o array do rascunho; sync(): o que foi escrito nos campos vai pro array
+// antes (ou null); render(): redesenha. Liga uma vez por caixa.
+function fxCkDragOn(boxId, list, sync, render) {
+    const box = document.getElementById(boxId);
+    if (!box || box.dataset.ckDrag) return;
+    box.dataset.ckDrag = '1';
+    box.addEventListener('pointerdown', (e) => {
+        const grip = e.target && e.target.closest ? e.target.closest('[data-ck-grip]') : null;
+        if (!grip || !box.contains(grip) || (e.pointerType === 'mouse' && e.button !== 0)) return;
+        const rows = [...box.querySelectorAll('.fx-ckrow')], row = grip.closest('.fx-ckrow'), from = rows.indexOf(row);
+        if (from < 0 || rows.length < 2) return;
+        e.preventDefault();
+        if (sync) sync();
+        const rects = rows.map(r => r.getBoundingClientRect()), h = rects[from].height, y0 = e.clientY;
+        const minDy = rects[0].top - rects[from].top, maxDy = rects[rows.length - 1].bottom - rects[from].bottom;
+        let to = from, done = false;
+        box.classList.add('fx-ckbox-drag');
+        row.classList.add('fx-ckdrag');
+        try { grip.setPointerCapture(e.pointerId); } catch (err) {}
+        const move = (ev) => {
+            const dy = Math.max(minDy, Math.min(maxDy, ev.clientY - y0)); // o item fica dentro da lista...
+            row.style.transform = `translateY(${dy}px)`;
+            const cy = rects[from].top + h / 2 + ev.clientY - y0; // ...mas o lugar segue o dedo (passou do fim: vai pro fim)
+            let t = 0;
+            rects.forEach((r, i) => { if (i !== from && r.top + r.height / 2 < cy) t++; });
+            if (t === to) return;
+            to = t;
+            rows.forEach((r, i) => {
+                if (i === from) return;
+                const off = from < to && i > from && i <= to ? -h : from > to && i >= to && i < from ? h : 0;
+                r.style.transform = off ? `translateY(${off}px)` : '';
+            });
+        };
+        const end = (ev) => {
+            if (done) return;
+            done = true;
+            grip.removeEventListener('pointermove', move);
+            grip.removeEventListener('pointerup', end);
+            grip.removeEventListener('pointercancel', end);
+            box.classList.remove('fx-ckbox-drag');
+            rows.forEach(r => { r.style.transform = ''; r.classList.remove('fx-ckdrag'); });
+            const arr = list();
+            if (ev.type === 'pointerup' && to !== from && Array.isArray(arr) && from < arr.length) {
+                const it = arr.splice(from, 1)[0];
+                arr.splice(Math.min(to, arr.length), 0, it);
+            }
+            render();
+        };
+        grip.addEventListener('pointermove', move);
+        grip.addEventListener('pointerup', end);
+        grip.addEventListener('pointercancel', end);
+    });
+}
+
+// =====================================================
+// V40.52.0 — "QUANTO TEMPO?" (a tarefa das Listas vai pra mão sem duração)
+// =====================================================
+// Pedido dele (29/11, 14h55, com foto do PC cheio de "⏱ 30m"): as tarefas dos Quadros ficam sem duração, nada
+// preenchido sozinho; a duração é pedida só quando ela vai pra um horário da agenda (na sublista entra direto, sem
+// tempo). Escolheu "Ao tocar no horário": com a tarefa na mão a agenda mostra os vagos, as partes dos períodos, os ↓ e
+// as sublistas, como sempre; tocar num horário abre esta folha, com os tempos e o que acontece com cada um ("até
+// 10:30", "↓ empurra 2" ou "não cabe"). A mão de antes (o +, rotina, cópia, sublista de metas) continua com a duração
+// dela, sem perguntar. O PC faz igual (popover "Quanto tempo?" no kanban.html).
+var ASK_DURS = [5, 10, 15, 30, 45, 60, 90, 120, 180];
+function handAsks() { return !!pendingIntent && !(Number(pendingIntent.duration) > 0); }
+// Pra desenhar onde dá pra tocar: a duração da mão ou, sem ela, o menor tempo da folha.
+function handDur() { return !pendingIntent ? 0 : handAsks() ? ASK_DURS[0] : pendingIntent.duration; }
+// Até onde vai o livre a partir de st no dia (o começo do próximo bloco, ou o fim do dia); null = st cai dentro de um bloco.
+function handRoom(ds, st) {
+    let end = END_HOUR * 60;
+    for (const x of db) {
+        if (!x || x.date !== ds || x.type === 'empty') continue;
+        const a = x.startMin, b = a + (Number(x.duration) || 0);
+        if (a < st && b > st) return null;
+        if (a >= st && a < end) end = a;
+    }
+    return end;
+}
+// Cada tempo da folha: cabe ("ok"), cabe descendo os de baixo ("push", n = quantos descem) ou não cabe.
+function askDurOpts(ds, st) {
+    const end = handRoom(ds, st);
+    return ASK_DURS.map(d => {
+        if (end != null && st + d <= end) return { d, kind: 'ok' };
+        const plan = end != null && pushAllowed(ds, st) ? pushPlanAt(ds, st, d) : null;
+        return plan && plan.moves.length ? { d, kind: 'push', n: plan.moves.length } : { d, kind: 'nao' };
+    });
+}
+function askDur(st, ds, per) {
+    if (!pendingIntent) return;
+    st = Math.ceil(st / 5) * 5;
+    const opts = askDurOpts(ds, st);
+    if (!opts.some(o => o.kind !== 'nao')) { showToast('Não cabe aqui: toque em outro horário 👇'); return; }
+    const today = getTodayStr(), dl = ds === today ? 'Hoje' : ds === addDaysToDateStr(today, 1) ? 'Amanhã' : cloneDayTxt(ds);
+    fxPick({
+        title: 'Quanto tempo?',
+        sub: dl + (per && per !== 'Livre' ? ' · ' + per : '') + ' · começa às ' + formatClock(st),
+        durs: opts.map(o => ({ k: String(o.d), label: fxDur(o.d), kind: o.kind, note: o.kind === 'ok' ? 'até ' + formatClock(st + o.d) : o.kind === 'push' ? '↓ ' + pushN(o.n) : 'não cabe' })),
+        offMsg: 'Não cabe aqui: escolha menos tempo 👇',
+        onPick: (k) => handPlace(st, ds, Number(k))
+    });
+}
+// Põe a tarefa da mão às st com d minutos (desce os de baixo se precisar). Confere de novo: a agenda pode ter mudado
+// com a folha aberta (o sync). Sem dar, avisa e a mão continua sem duração.
+function handPlace(st, ds, d) {
+    if (!pendingIntent || !(d > 0)) return false;
+    const end = handRoom(ds, st), ok = end != null && st + d <= end;
+    const plan = !ok && end != null && pushAllowed(ds, st) ? pushPlanAt(ds, st, d) : null;
+    if (!ok && !(plan && plan.moves.length)) { showToast('Não cabe aqui: escolha menos tempo ou outro horário 👇'); return false; }
+    pendingIntent.duration = d;
+    selectedDur = d;
+    if (ok) performEncaixeMatematico(st, end - st, true, ds);
+    else pushPlace(st, ds);
+    return true;
+}
+// Tocar no campo inteiro de um vago (sem as partes dos períodos): com duração, o de sempre; sem, a folha.
+function handGap(a, b, ds, exact) {
+    if (!handAsks()) return performEncaixeMatematico(a, b - a, exact, ds);
+    askDur(perAt({ a, b }, ds), ds);
+}
+// A faixa da mão: sem duração, sem os botões de tempo (a linha diz que ele é escolhido no horário).
+function floatSync() {
+    const ask = handAsks(), d = document.getElementById('floating-durs'), a = document.getElementById('floating-ask');
+    if (d) d.classList.toggle('hidden', ask);
+    if (a) a.classList.toggle('hidden', !ask);
+}
+
 // --- 5. ENCAIXE MATEMÁTICO ---
 // ---------- V40.43.0: "SOLTAR AQUI" PELOS PERÍODOS ----------
 // Com a tarefa na mão, cada espaço livre se divide nos Períodos da pessoa (Manhã, Meio-dia, Tarde, Noite...), cada um
@@ -2978,17 +3137,18 @@ function perAt(slot, ds) { // onde a tarefa começaria nesta parte (hoje, na par
 }
 function perStart(slot, gapEnd, ds) { // onde a tarefa entra nesta parte; null = não cabe
     const st = perAt(slot, ds);
-    return pendingIntent && st + pendingIntent.duration <= gapEnd ? st : null;
+    return pendingIntent && st + handDur() <= gapEnd ? st : null;
 }
 // V40.44.0: cada parte num de 3 jeitos: cabe ("ok"), cabe descendo os blocos de baixo ("push", com o plano) ou não cabe.
 function perState(slot, gapEnd, ds) {
     const at = perAt(slot, ds);
     if (!pendingIntent) return { at, kind: 'nao', plan: null };
-    if (at + pendingIntent.duration <= gapEnd) return { at, kind: 'ok', plan: null };
+    if (at + handDur() <= gapEnd) return { at, kind: 'ok', plan: null }; // V40.52.0: sem duração (tarefa das Listas), vale o menor tempo da folha
     const plan = pushAllowed(ds, at) ? pushPlanAt(ds, at) : null;
     return plan && plan.moves.length ? { at, kind: 'push', plan } : { at, kind: 'nao', plan: null };
 }
 function perTap(slot, gapEnd, ds) { // o toque numa parte, com a hora de agora (a agenda pode estar aberta há uns minutos)
+    if (handAsks()) return askDur(perAt(slot, ds), ds, slot.name); // V40.52.0: "Quanto tempo?"
     const now = perState(slot, gapEnd, ds);
     if (now.kind === 'ok') performEncaixeMatematico(now.at, gapEnd - now.at, true, ds);
     else if (now.kind === 'push') pushPlace(now.at, ds);
@@ -3061,7 +3221,7 @@ function perChipsInto(el, a, b, ds) {
 // (FazSyncCore.pushPlan/pushRoom, no sync.js); o fim é o fim do dia da agenda (END_HOUR). Hoje, só daqui pra frente.
 function pushDayRows(ds, exceptId) { return db.filter(b => b.date === ds && b.id !== exceptId).map(b => ({ id: b.id, start: b.startMin, dur: b.duration })); }
 function pushPlanAt(ds, st, dur, exceptId) {
-    const C = window.FazSyncCore, d = dur == null ? (pendingIntent ? pendingIntent.duration : 0) : dur;
+    const C = window.FazSyncCore, d = dur == null ? (pendingIntent ? handDur() : 0) : dur;
     return C && typeof C.pushPlan === 'function' && d > 0 ? C.pushPlan(pushDayRows(ds, exceptId), st, st + d, END_HOUR * 60) : null;
 }
 function pushAllowed(ds, st) { return ds !== getTodayStr() || st >= currentRealMins; }
@@ -3078,6 +3238,7 @@ function pushWord(n) { return n === 1 ? '1 bloco desceu' : n + ' blocos desceram
 // A tarefa da mão às "st", descendo os de baixo só o necessário.
 function pushPlace(st, ds) {
     if (!pendingIntent) return;
+    if (handAsks()) return askDur(st, ds); // V40.52.0: primeiro o "Quanto tempo?"
     st = Math.ceil(st / 5) * 5;
     const plan = pushAllowed(ds, st) ? pushPlanAt(ds, st) : null;
     if (!plan) { showToast('Não cabe: os de baixo passariam do fim do dia 👇'); return; }
@@ -3150,7 +3311,7 @@ function performEncaixeMatematico(gapStart, gapDuration, exact, date) { // V40.2
         completed: false,
         theme: pendingIntent.theme || 'focus',
         tagId: pendingIntent.tagId || null,
-        linkedNoteIds: [], // V40.2: notas vinculadas começam vazias (clone não copia notas)
+        linkedNoteIds: Array.isArray(pendingIntent.linkedNoteIds) ? pendingIntent.linkedNoteIds.slice() : [], // V40.2: o clone não copia notas; V40.52.0: a tarefa das Listas leva as dela
         ...(Array.isArray(pendingIntent.cards) ? { cards: subCloneCards(pendingIntent.cards) } : {}), // V40.24.0: sublista
         ...(!Array.isArray(pendingIntent.cards) && goalKeep(pendingIntent.goalId) ? { goalId: pendingIntent.goalId } : {}), // V40.34.0: meta ligada
         ...(!Array.isArray(pendingIntent.cards) && pendingIntent.columnId ? { columnId: String(pendingIntent.columnId) } : {}) // V40.38.0: a lista de onde veio ("Voltar pra lista" volta pra ela)
@@ -4305,7 +4466,7 @@ window.exportFazBackup = async function() {
         payload = JSON.stringify({
             signature: FAZ_BACKUP_SIGNATURE,
             app: 'Faz / TimeBlock',
-            version: 'v40.51.2',
+            version: 'v40.52.0',
             exportedAt: new Date().toISOString(),
             summary: fazDataSummary(data),
             data: data
@@ -4628,8 +4789,7 @@ window.addBacklogItem = () => {
     if(!title) return;
     backlogDb.push({
         id: 'bl_' + Date.now(),
-        title: title,
-        duration: backlogSelectedDur,
+        title: title, // V40.52.0: sem duração
         columnId: activeColumnId || 'col_geral'  // V40.5.0
     });
     saveBacklog();
@@ -4653,21 +4813,21 @@ window.scheduleBacklogItem = (id) => {
 
     pendingIntent = { 
         title: item.title, 
-        duration: item.duration, 
+        duration: null, // V40.52.0: sem duração: "Quanto tempo?" ao tocar no horário (na sublista entra sem tempo)
         theme: 'focus', 
         tagId: item.tagId || null,
         microblocks: item.microblocks || [],
         color: item.color || null, // V40.9.0
         columnId: getItemColumn(item), // V40.24.0: se entrar numa sublista e voltar, volta pra esta lista
         ...(goalKeep(item.goalId) ? { goalId: item.goalId } : {}), // V40.34.0: a meta vai junto pro bloco
+        ...(noteIdsOf(item).length ? { linkedNoteIds: noteIdsOf(item) } : {}), // V40.52.0: as notas vão junto pro bloco
         fromBacklogId: id  // V40.5.0-fix8: marker pra cleanup só se confirmar
     };
-    selectedDur = item.duration;
-    syncDurButtons(selectedDur);
     
     document.getElementById('floating-title').innerText = item.title;
     document.getElementById('floating-task').classList.remove('hidden');
     document.getElementById('floating-task').classList.add('flex');
+    floatSync();
     
     closeAllSheets();
     renderTimeline();
@@ -4828,12 +4988,21 @@ function renderBacklogCard(item) {
                     <i class="ph ph-arrows-left-right text-sm"></i>
                 </button>` : '';
     
+    // V40.52.0: a tarefa das Listas não tem duração (ela é pedida quando vai pra um horário da agenda). Sem o "⏱ 30m",
+    // a linha de baixo do nome só aparece com checklist ("3 itens") ou com a tag achada na busca; sem ela o cartão fica
+    // só com o nome (centrado com os botões) e sem o respiro de baixo: mais baixinho. Pedido dele (29/11): "tirando a
+    // duração os cartões vão ficar mais estreitos nos quadros".
+    const nNotes = noteLinkedOf(item).length; // V40.52.0: notas vinculadas (o ícone e quantas)
+    const subParts = [];
+    if (mbs.length > 0) subParts.push(`${mbs.length} ${mbs.length === 1 ? 'item' : 'itens'}`);
+    if (nNotes) subParts.push(`<i class="ph ph-note-pencil" aria-label="${nNotes === 1 ? '1 nota vinculada' : nNotes + ' notas vinculadas'}"></i> ${nNotes}`);
+    const subTxt = subParts.join(' · ') + (tagHit ? (subParts.length ? tagHit : tagHit.replace(/^ · /, '')) : '');
     return `
     <div onclick="openBacklogForm('${item.id}')" data-bl-card="${item.id}" class="${cardPaintClass}bg-white border border-zinc-200 rounded-xl p-3.5 shadow-sm relative mb-2 cursor-pointer hover:shadow active:scale-[0.99] transition" style="${cardPaintStyle}${cardBorderStyle}">
-        <div class="flex justify-between items-start mb-2">
+        <div class="flex justify-between ${subTxt ? 'items-start' : 'items-center'}${hasChecks ? ' mb-2' : ''}">
             <div class="min-w-0 flex-1 pr-2">
                 <h4 class="font-bold text-sm text-zinc-800 leading-tight truncate">${goalBadge(item.goalId)}${txt(item.title)}</h4>
-                <p class="text-[11px] text-zinc-400 font-bold mt-0.5"><i class="ph-bold ph-clock mr-1"></i>${formatDur(item.duration)}${mbs.length > 0 ? ` · ${mbs.length} ${mbs.length === 1 ? 'item' : 'itens'}` : ''}${tagHit}</p>
+                ${subTxt ? `<p class="bl-card-sub text-[11px] text-zinc-400 font-bold mt-0.5">${subTxt}</p>` : ''}
             </div>
             <div class="flex items-center gap-1.5 shrink-0">
                 <button onclick="event.stopPropagation(); scheduleBacklogItem('${item.id}')" class="w-8 h-8 flex items-center justify-center bg-app-focus-soft text-app-focus rounded-lg hover:bg-app-focus-soft-strong active:scale-95 transition" title="Agendar">
@@ -4861,16 +5030,14 @@ function renderBacklog() {
     if (!wrapper) return;
     
     // Stats globais do header inferior (botão Lista) — soma de TODAS as colunas
-    const totalMins = backlogDb.reduce((acc, item) => acc + item.duration, 0);
+    // V40.52.0: só quantas são (as tarefas das Listas não têm mais duração: o "2h30" de baixo saiu)
     const listStats = document.getElementById('list-btn-stats');
     const listCount = document.getElementById('list-btn-count');
-    const listTime = document.getElementById('list-btn-time');
     
     if (backlogDb.length > 0) {
         listStats.classList.remove('hidden');
         listStats.classList.add('flex');
-        listCount.innerText = backlogDb.length + (backlogDb.length === 1 ? ' item' : ' itens');
-        listTime.innerText = formatDur(totalMins);
+        listCount.textContent = backlogDb.length + (backlogDb.length === 1 ? ' item' : ' itens');
     } else {
         listStats.classList.add('hidden');
         listStats.classList.remove('flex');
@@ -5902,13 +6069,13 @@ let pendingLinkBlockId = null;
 // Opção "Criar nova": abre form em modo "criação ligada ao bloco"
 window.chooseCreateNewNote = function() {
     if (!activeLinkBlockId) return;
-    const blockIdToLink = activeLinkBlockId; // V40.2.14: salva ANTES de closeAllSheets zerar tudo
-    
+    openLinkedNoteForm(activeLinkBlockId); // V40.2.14: o id é guardado ANTES de closeAllSheets zerar tudo
+}
+// "Criar nova" (do bloco, da Ficha da tarefa ou do Editar do bloco): a aba Notas com a nota nova, que nasce ligada a hostId.
+function openLinkedNoteForm(hostId) {
     // V40.2.14: closeAllSheets em vez de só closeLinkNoteSheet — evita sheets sobrepostas
     closeAllSheets();
-    
-    pendingLinkBlockId = blockIdToLink; // V40.2.14: re-seta DEPOIS do closeAllSheets pra addNote vincular
-    
+    pendingLinkBlockId = hostId; // V40.2.14: re-seta DEPOIS do closeAllSheets pra addNote vincular
     // Abre form de criar nota direto na aba Notas
     setTimeout(() => {
         document.getElementById('overlay').classList.remove('opacity-0', 'pointer-events-none');
@@ -5951,8 +6118,8 @@ window.renderExistingNotesList = function(filter) {
         searchWrapper.classList.remove('hidden');
     }
     
-    // Excluir notas já vinculadas ao bloco atual
-    const block = db.find(b => b.id === activeLinkBlockId);
+    // Excluir notas já vinculadas ao bloco atual (V40.52.0: ou à tarefa)
+    const block = noteHost(activeLinkBlockId);
     const alreadyLinked = (block && block.linkedNoteIds) ? block.linkedNoteIds : [];
     
     // Filtro por título OU conteúdo (case insensitive)
@@ -5988,16 +6155,17 @@ window.renderExistingNotesList = function(filter) {
 // Vincula nota existente ao bloco
 window.linkExistingNoteToBlock = function(noteId) {
     if (!activeLinkBlockId) return;
-    const block = db.find(b => b.id === activeLinkBlockId);
+    const block = noteHost(activeLinkBlockId); // V40.52.0: o bloco ou a tarefa
     if (!block) return;
     if (!block.linkedNoteIds) block.linkedNoteIds = [];
     if (!block.linkedNoteIds.includes(noteId)) {
         block.linkedNoteIds.push(noteId);
-        saveDb();
+        noteHostSave(block);
     }
     closeLinkNoteSheet();
     showToast('Nota vinculada!');
     renderTimeline();
+    fxNotesSync();
 }
 
 // Abre modal de leitura ao tocar uma nota vinculada no card
@@ -6009,7 +6177,7 @@ window.viewLinkedNote = function(blockId, noteId, e) {
     viewingLinkedNoteId = noteId;
     viewingLinkedFromBlockId = blockId;
     
-    document.getElementById('linked-note-view-title').innerText = note.title || 'Sem título';
+    document.getElementById('linked-note-view-title').textContent = note.title || 'Sem título'; // V40.52.0: textContent (o mesmo na tela)
     
     const contentEl = document.getElementById('linked-note-view-content');
     if (note.content) {
@@ -6018,18 +6186,30 @@ window.viewLinkedNote = function(blockId, noteId, e) {
         contentEl.innerHTML = `<p class="text-xs text-zinc-400 italic">Esta nota está vazia.</p>`;
     }
     
-    document.getElementById('overlay').classList.remove('opacity-0', 'pointer-events-none');
-    document.getElementById('linked-note-view-modal').classList.remove('hidden');
-    document.getElementById('linked-note-view-modal').classList.add('flex');
+    // V40.52.0: aberta do Editar do bloco (outra janelinha), fica por cima dela (70), com o fundo escuro no meio (65)
+    const ov = document.getElementById('overlay'), vm = document.getElementById('linked-note-view-modal');
+    const under = navOpenModals().some(x => x.id !== 'linked-note-view-modal');
+    noteViewUnderZ = under ? ov.style.zIndex : null;
+    ov.classList.remove('opacity-0', 'pointer-events-none');
+    vm.classList.remove('hidden');
+    vm.classList.add('flex');
+    vm.style.zIndex = under ? '70' : '';
+    if (under) ov.style.zIndex = '65';
     pushNavState(); // V40.5.0-fix7
 }
+var noteViewUnderZ = null;
 
 window.closeLinkedNoteView = function() {
     viewingLinkedNoteId = null;
     viewingLinkedFromBlockId = null;
-    document.getElementById('overlay').classList.add('opacity-0', 'pointer-events-none');
-    document.getElementById('linked-note-view-modal').classList.add('hidden');
-    document.getElementById('linked-note-view-modal').classList.remove('flex');
+    const ov = document.getElementById('overlay'), vm = document.getElementById('linked-note-view-modal'), was = noteViewUnderZ;
+    noteViewUnderZ = null;
+    vm.classList.add('hidden');
+    vm.classList.remove('flex');
+    vm.style.zIndex = '';
+    if (was !== null && getOpenModal()) { ov.style.zIndex = was; return; } // a janelinha de baixo continua, com o fundo escuro atrás dela
+    ov.style.zIndex = '';
+    if (!navOpenSheets().length) ov.classList.add('opacity-0', 'pointer-events-none'); // V40.52.0: com a tela aberta (a Ficha da tarefa), o fundo fica
 }
 
 // Editar a nota vinculada inline (abre sheet de Notas com a nota em modo edição)
@@ -6042,6 +6222,7 @@ window.editLinkedNoteInline = function(noteId) {
     // V40.2.14: chama closeAllSheets() pra garantir que NENHUMA outra sheet (reports/tags/config)
     //          fique aberta junto. Antes podia ficar reports-sheet + list-sheet sobrepostas.
     const targetNoteId = noteId || viewingLinkedNoteId;
+    if (!fichaSaveFirst()) { closeLinkedNoteView(); return; } // V40.52.0: o que mudou na Ficha aberta (tarefa ou bloco) é salvo antes
     
     closeLinkedNoteView();
     closeAllSheets(); // V40.2.14: fecha TUDO antes de reabrir lista (evita 2 sheets visíveis)
@@ -6058,13 +6239,79 @@ window.editLinkedNoteInline = function(noteId) {
 // Desvincula nota do card (não apaga a nota, só remove o link)
 window.unlinkNoteFromBlock = function() {
     if (!viewingLinkedNoteId || !viewingLinkedFromBlockId) return;
-    const block = db.find(b => b.id === viewingLinkedFromBlockId);
+    const block = noteHost(viewingLinkedFromBlockId); // V40.52.0: o bloco ou a tarefa
     if (!block || !block.linkedNoteIds) return;
     block.linkedNoteIds = block.linkedNoteIds.filter(id => id !== viewingLinkedNoteId);
-    saveDb();
+    noteHostSave(block);
     closeLinkedNoteView();
     showToast('Nota desvinculada (continua na aba Notas).');
     renderTimeline();
+    fxNotesSync();
+}
+
+// =====================================================
+// V40.52.0 — NOTAS NAS TAREFAS DAS LISTAS (e no Editar do bloco)
+// =====================================================
+// Escolha dele em 29/11 ("Nos dois"): a tarefa das Listas também tem notas vinculadas, na Ficha dela (aqui e no PC), e
+// o Editar do bloco ganhou a seção Notas (no bloco, o "Adicionar nota" some no de 30 min e fica embaixo do checklist).
+// O vínculo mora em quem tem a nota: linkedNoteIds no bloco (V40.2) e na tarefa (novo; na nuvem, tarefas.linked_note_ids).
+// Tarefa vira bloco: as notas vão junto; bloco volta pra lista: voltam com ele. Cartão de sublista não tem nota
+// (entrar numa sublista pergunta antes, como o bloco). Vincular e desvincular valem na hora, sem o Salvar.
+function noteHost(id) { return id ? (db.find(b => b && b.id === id) || backlogDb.find(t => t && t.id === id) || null) : null; }
+function noteHostSave(h) { if (!h) return; if (db.includes(h)) saveDb(); else { saveBacklog(); renderBacklog(); } }
+function noteIdsOf(h) { return (Array.isArray(h && h.linkedNoteIds) ? h.linkedNoteIds : []).filter(x => typeof x === 'string' && x); }
+function noteLinkedOf(h) { return noteIdsOf(h).map(id => notesDb.find(n => n && n.id === id)).filter(Boolean); } // nota apagada (ou de outra conta, na lista compartilhada) não aparece
+function noteLabelOf(n) {
+    const t = String((n && n.title) || '').trim();
+    if (t) return t;
+    const c = String((n && n.content) || '').replace(/\s+/g, ' ').trim();
+    return c ? (c.length > 40 ? c.slice(0, 40) + '…' : c) : 'Nota vazia';
+}
+// As linhas das notas numa Ficha: tocar abre a nota (ler, editar, desvincular).
+function fxNotesHtml(h) {
+    const list = noteLinkedOf(h);
+    if (!list.length) return '<p class="fx-none">Nenhuma nota vinculada.</p>';
+    return list.map(n => `<button type="button" class="fx-row" data-note="${escapeHtml(n.id)}" onclick="viewLinkedNote('${escapeHtml(h.id)}', '${escapeHtml(n.id)}', event)">` +
+        `<i class="ph ph-note-pencil fx-ic" aria-hidden="true"></i><span class="fx-lb fx-nt">${escapeHtml(noteLabelOf(n))}</span><i class="ph-bold ph-caret-right fx-car" aria-hidden="true"></i></button>`).join('');
+}
+// Redesenha as Notas das Fichas abertas (a da tarefa, só ao editar, e o Editar do bloco).
+function fxNotesSync() {
+    const bw = document.getElementById('bl-form-notes-wrap'), bl = document.getElementById('bl-form-notes');
+    const t = currentBlId ? backlogDb.find(x => x.id === currentBlId) : null;
+    if (bw) bw.classList.toggle('hidden', !t);
+    if (bl) bl.innerHTML = t ? fxNotesHtml(t) : '';
+    const el = document.getElementById('edit-notes'), b = editingTaskId ? db.find(x => x.id === editingTaskId) : null;
+    if (el) el.innerHTML = b ? fxNotesHtml(b) : '';
+}
+// "Vincular nota" numa Ficha: a folha com "Nova nota" e as notas que ainda não estão nela.
+window.fxNoteLink = function(kind) {
+    const h = kind === 'task' ? backlogDb.find(x => x.id === currentBlId) : db.find(x => x.id === editingTaskId);
+    if (!h) return;
+    const have = noteIdsOf(h);
+    const items = [{ k: '__new', label: 'Nova nota', ic: 'ph-bold ph-plus', add: true }]
+        .concat(notesDb.filter(n => n && !have.includes(n.id)).map(n => ({ k: n.id, label: noteLabelOf(n), ic: 'ph ph-note' })));
+    fxPick({ title: 'Vincular nota', items, onPick: (k) => {
+        const cur = noteHost(h.id);
+        if (!cur) return;
+        if (k === '__new') { if (fichaSaveFirst()) openLinkedNoteForm(cur.id); return; } // salva a Ficha e vai escrever a nota (ela nasce ligada)
+        if (!notesDb.some(n => n && n.id === k)) return;
+        cur.linkedNoteIds = noteIdsOf(cur).filter(x => x !== k).concat([k]);
+        noteHostSave(cur);
+        fxNotesSync();
+        if (db.includes(cur)) renderTimeline();
+        showToast('Nota vinculada!');
+    } });
+};
+// Antes de sair de uma Ficha aberta pra aba Notas: salva o que mudou nela. false = não deu (tarefa sem nome): fica.
+function fichaSaveFirst() {
+    const fv = document.getElementById('backlog-form-view');
+    if (fv && !fv.classList.contains('hidden') && currentBlId) {
+        saveBacklogForm();
+        if (!fv.classList.contains('hidden')) return false;
+    }
+    const em = document.getElementById('edit-task-modal');
+    if (em && !em.classList.contains('hidden') && editingTaskId) saveEditTask();
+    return true;
 }
 
 // =====================================================
@@ -6820,13 +7067,13 @@ window.addNote = function() {
         };
         notesDb.unshift(newNote);
         
-        // V40.2.1: se veio do fluxo "Criar nova" no card, vincula ao bloco
+        // V40.2.1: se veio do fluxo "Criar nova" no card, vincula ao bloco (V40.52.0: ou à tarefa das Listas)
         if (pendingLinkBlockId) {
-            const block = db.find(b => b.id === pendingLinkBlockId);
+            const block = noteHost(pendingLinkBlockId);
             if (block) {
                 if (!block.linkedNoteIds) block.linkedNoteIds = [];
                 block.linkedNoteIds.push(newNote.id);
-                saveDb();
+                noteHostSave(block);
             }
             pendingLinkBlockId = null; // limpa flag
             showToast('Nota vinculada ao card!');
@@ -6869,6 +7116,15 @@ window.deleteNote = function(id) {
         saveDb();
         renderTimeline();
     }
+    // V40.52.0: e nas tarefas das Listas
+    let tasksAffected = 0;
+    backlogDb.forEach(t => {
+        if (Array.isArray(t.linkedNoteIds) && t.linkedNoteIds.includes(id)) {
+            t.linkedNoteIds = t.linkedNoteIds.filter(nid => nid !== id);
+            tasksAffected++;
+        }
+    });
+    if (tasksAffected > 0) saveBacklog();
     
     renderNotes();
     showToast('Nota apagada.');
@@ -7346,6 +7602,7 @@ window.openEditModal = function(id, e) {
     document.getElementById('edit-task-heading').textContent = isSublist(b) ? 'Editar sublista' : 'Editar tarefa'; // V40.24.0; V40.51.2: Ficha (só a 1ª maiúscula)
     editingGoalId = goalKeep(b.goalId); // V40.34.0: a sublista não liga (cada cartão dela liga)
     editSync();
+    fxNotesSync(); // V40.52.0: as notas do bloco
     const eb = document.querySelector('#edit-task-modal .fx-body'); if (eb) eb.scrollTop = 0;
     
     document.getElementById('overlay').classList.remove('opacity-0', 'pointer-events-none');
@@ -7444,6 +7701,7 @@ window.moveToBacklog = function() {
             microblocks: clonedMbs,
             ...(fazCardColor(b.color) ? { color: fazCardColor(b.color) } : {}), // V40.9.0
             ...(goalKeep(b.goalId) ? { goalId: b.goalId } : {}), // V40.34.0
+            ...(noteIdsOf(b).length ? { linkedNoteIds: noteIdsOf(b) } : {}), // V40.52.0: as notas voltam com ela
             columnId: col.id
         });
         saveBacklog();
@@ -7921,7 +8179,7 @@ function renderArchive() {
         <div class="flex items-center gap-3 p-3 mb-2 bg-zinc-50 border border-zinc-200 rounded-xl" style="${paint ? `border-left: 5px solid ${paint};` : ''}">
             <div class="min-w-0 flex-1">
                 <p class="font-bold text-sm text-zinc-800 truncate">${escapeHtml(it.title || 'Sem nome')}</p>
-                <p class="text-[11px] text-zinc-500 font-medium truncate">${where} · ${formatDur(it.duration || 0)}</p>
+                <p class="text-[11px] text-zinc-500 font-medium truncate">${where}${isBlock ? ' · ' + formatDur(it.duration || 0) : ''}</p>
             </div>
             <button onclick="fazUnarchive('${it.id}')" class="shrink-0 px-3 py-2 rounded-lg bg-white border border-app-focus text-app-focus text-[11px] font-bold active:scale-95 transition">Desarquivar</button>
             <button onclick="fazDeleteArchived('${it.id}')" class="shrink-0 w-8 h-8 flex items-center justify-center bg-red-50 text-red-500 rounded-lg active:scale-95 transition" title="Apagar de vez"><i class="ph ph-trash text-sm"></i></button>
@@ -8136,13 +8394,15 @@ function renderRtFormMicroblocks() {
     if (!container) return;
     // V40.51.0 (Ficha): uma linha da ficha por item. A rotina é um modelo (cada bloco que ela cria começa desmarcado):
     // um pontinho na frente, não a bolinha de marcar
+    // V40.52.0: a alcinha ⋮⋮ no lugar do pontinho (arrastar muda a ordem)
     container.innerHTML = currentRtMicroblocks.map((mb, i) => `
         <div class="fx-row fx-ckrow">
-            <span class="fx-bul" aria-hidden="true"></span>
+            ${CK_GRIP}
             <input type="text" class="rt-mb-input fx-ckin" placeholder="Ex: Ler 10 páginas" value="${escapeHtml(mb.title)}" aria-label="Item ${i + 1} do checklist">
             <button type="button" onclick="removeRoutineMicroblockForm(${i})" class="fx-x" aria-label="Tirar o item"><i class="ph ph-x"></i></button>
         </div>
     `).join('');
+    fxCkDragOn('rt-form-microblocks', () => currentRtMicroblocks, syncRtMicroblocksFromDOM, renderRtFormMicroblocks);
 }
 
 window.saveRoutine = function() {
@@ -8253,8 +8513,7 @@ window.cancelDeleteRoutine = function() {
 let currentBlId = null;
 let currentBlColor = null; // V40.9.0: cor livre do cartão
 window.fazPickBlColor = function(c) { currentBlColor = fazCardColor(c); updateBacklogFormVisuals(); }; // V40.51.0: a linha "Cor do cartão" da Ficha
-let currentBlDur = 30;
-let currentBlTagId = null;
+let currentBlTagId = null; // (V40.52.0: o currentBlDur saiu: a tarefa das Listas não tem mais duração)
 let currentBlGoalId = null; // V40.34.0
 let currentBlMicroblocks = [];
 
@@ -8275,7 +8534,6 @@ window.openBacklogForm = function(id = null) {
         if (!item) return;
         document.getElementById('bl-form-title-label').textContent = 'Editar tarefa';
         document.getElementById('backlog-input').value = item.title;
-        currentBlDur = item.duration;
         currentBlTagId = item.tagId || null;
         currentBlGoalId = goalKeep(item.goalId); // V40.34.0
         currentBlColor = fazCardColor(item.color);
@@ -8284,7 +8542,6 @@ window.openBacklogForm = function(id = null) {
     } else {
         document.getElementById('bl-form-title-label').textContent = 'Nova tarefa';
         document.getElementById('backlog-input').value = '';
-        currentBlDur = 30;
         currentBlTagId = null;
         currentBlGoalId = null; // V40.34.0
         currentBlColor = null;
@@ -8294,6 +8551,7 @@ window.openBacklogForm = function(id = null) {
 
     updateBacklogFormVisuals();
     renderBlFormMicroblocks();
+    fxNotesSync(); // V40.52.0: as notas da tarefa (só ao editar)
     fxTop('backlog-form-view');
     fxSync();
 }
@@ -8309,11 +8567,6 @@ window.closeBacklogForm = function(force = false) {
     if (!force) renderBacklog();
 }
 
-window.changeBacklogFormDuration = function(delta) {
-    currentBlDur = fazStepDuration(currentBlDur, delta);
-    updateBacklogFormVisuals();
-}
-
 window.selectBacklogFormTag = function(tagId) {
     currentBlTagId = currentBlTagId === tagId ? null : tagId;
     updateBacklogFormVisuals();
@@ -8322,8 +8575,6 @@ window.selectBacklogFormGoal = function(id) { currentBlGoalId = goalKeep(id || n
 
 // V40.51.0 (Ficha): cada linha mostra o que está escolhido; Tag, Meta e Cor abrem a folha de baixo (blPickTag/Goal/Color)
 function updateBacklogFormVisuals() {
-    const durLabel = document.getElementById('bl-form-dur-label');
-    if (durLabel) durLabel.textContent = fxDur(currentBlDur);
     fxTagVal('bl-form-tag-val', currentBlTagId);
     fxGoalVal('bl-form-goal-wrap', 'bl-form-goal-val', currentBlGoalId); // V40.34.0
     fxColorVal('bl-form-color-val', currentBlColor); // V40.9.0
@@ -8380,11 +8631,13 @@ function renderBlFormMicroblocks() {
     // V40.51.0 (Ficha): uma linha da ficha por item, com a bolinha de feito (toque marca/desmarca) e o x pra tirar
     container.innerHTML = currentBlMicroblocks.map((mb, i) => `
         <div class="fx-row fx-ckrow">
+            ${CK_GRIP}
             <button type="button" onclick="toggleBlFormMb(${i})" class="fx-ck${mb.done ? ' on' : ''}" aria-pressed="${mb.done ? 'true' : 'false'}" aria-label="${mb.done ? 'Desmarcar o item' : 'Marcar o item como feito'}"><i class="ph-bold ph-check"></i></button>
             <input type="text" data-mb-idx="${i}" class="bl-mb-input fx-ckin${mb.done ? ' done' : ''}" placeholder="Ex: Comprar leite" value="${escapeHtml(mb.title)}" aria-label="Item ${i + 1} do checklist">
             <button type="button" onclick="removeBacklogMicroblockForm(${i})" class="fx-x" aria-label="Tirar o item"><i class="ph ph-x"></i></button>
         </div>
     `).join('');
+    fxCkDragOn('bl-form-microblocks', () => currentBlMicroblocks, syncBlMicroblocksFromDOM, renderBlFormMicroblocks); // V40.52.0
     const sec = document.getElementById('bl-form-ck-sec'); // "Checklist · 1 de 2" quando algum já está feito
     if (sec) {
         const all = currentBlMicroblocks.filter(m => String(m.title || '').trim()), done = all.filter(m => m.done).length;
@@ -8466,8 +8719,7 @@ window.saveBacklogForm = function() {
         const item = backlogDb.find(x => x.id === currentBlId);
         if (item && blSearchQ) blSearchKeep.add(item.id); // V40.39.0: editado durante a busca continua na tela
         if (item) {
-            item.title = title;
-            item.duration = currentBlDur;
+            item.title = title; // V40.52.0: a duração que ela tinha (de antes, ou de quando voltou da agenda) fica guardada, sem uso
             item.tagId = currentBlTagId;
             if (goalKeep(currentBlGoalId)) item.goalId = currentBlGoalId;
             else if (!(fazSharedColId(item.columnId) && item.goalId && !goalById(item.goalId))) delete item.goalId; // V40.34.0 (V40.47.0: a meta de quem é dono da lista compartilhada, que não existe aqui, fica)
@@ -8480,8 +8732,7 @@ window.saveBacklogForm = function() {
         if (blSearchQ) blSearchKeep.add(newId); // V40.39.0: criado durante a busca aparece mesmo sem bater com ela
         backlogDb.push({
             id: newId,
-            title: title,
-            duration: currentBlDur,
+            title: title, // V40.52.0: sem duração (é pedida quando vai pra um horário da agenda)
             tagId: currentBlTagId,
             microblocks: validMbs,
             ...(currentBlColor ? { color: currentBlColor } : {}), // V40.9.0
@@ -9333,7 +9584,14 @@ function fxGoalItems(cur) {
 
 // A folha de baixo. o = { title, items: [{ k, label, on, none, dot, emoji, ic, danger, add }], onPick(k) } ou, pra cor,
 // { title, colors: true, cur, onPick(cor ou '') }. on (true/false) = opção que se escolhe (com o ✓); sem on = ação (⋯).
-var fxPickCb = null;
+// V40.52.0: { title, sub, durs: [{ k, label, note, kind: 'ok'|'push'|'nao' }], offMsg, onPick } = a grade do "Quanto
+// tempo?" (3 por linha; a de "não cabe" fica apagada e, tocada, só avisa offMsg, com a folha aberta).
+var fxPickCb = null, fxPickOffMsg = '';
+function fxDurOptHtml(it) {
+    const off = it.kind === 'nao';
+    return `<button type="button" class="fx-dopt ${escapeHtml(it.kind || 'ok')}" data-fx-k="${escapeHtml(it.k)}"${off ? ' aria-disabled="true"' : ''} aria-label="${escapeHtml(it.label + ', ' + (it.note || ''))}">` +
+        `<b>${escapeHtml(it.label)}</b><span>${escapeHtml(it.note || '')}</span></button>`;
+}
 function fxOptHtml(it) {
     const lead = it.ic ? `<i class="${it.ic} fx-oi" aria-hidden="true"></i>`
         : it.dot ? `<span class="fx-dot" style="background:${escapeHtml(it.dot)}" aria-hidden="true"></span>`
@@ -9356,11 +9614,14 @@ function fxPick(o) {
     const box = document.getElementById('fx-pick-list');
     if (!box || !o) return;
     fxPickCb = typeof o.onPick === 'function' ? o.onPick : null;
+    fxPickOffMsg = o.offMsg || '';
     document.getElementById('fx-pick-title').textContent = o.title || '';
+    const sub = document.getElementById('fx-pick-sub'); // V40.52.0: a linha de baixo do título (o "Quanto tempo?" diz o dia e a hora)
+    if (sub) { sub.textContent = o.sub || ''; sub.classList.toggle('hidden', !o.sub); }
     const items = o.items || [];
-    box.className = o.colors ? 'fx-cgrid' : 'fx-opts';
+    box.className = o.colors ? 'fx-cgrid' : o.durs ? 'fx-dgrid' : 'fx-opts';
     if (o.colors || items.some(it => typeof it.on === 'boolean')) box.setAttribute('role', 'radiogroup'); else box.removeAttribute('role');
-    box.innerHTML = o.colors ? fxColorGridHtml(o.cur) : items.map(fxOptHtml).join('');
+    box.innerHTML = o.colors ? fxColorGridHtml(o.cur) : o.durs ? o.durs.map(fxDurOptHtml).join('') : items.map(fxOptHtml).join('');
     box.scrollTop = 0;
     if (document.activeElement && document.activeElement.blur) document.activeElement.blur(); // baixa o teclado: a folha fica inteira à vista
     // V40.51.2: por cima de outra janelinha (o Editar da agenda, o cartão da sublista), a folha e o fundo escuro sobem
@@ -9394,7 +9655,9 @@ window.fxPickClose = function() {
     if (!box) return;
     box.addEventListener('click', (e) => {
         const b = e.target && e.target.closest ? e.target.closest('[data-fx-k]') : null;
-        if (b && box.contains(b)) fxPickDo(b.getAttribute('data-fx-k'));
+        if (!b || !box.contains(b)) return;
+        if (b.getAttribute('aria-disabled') === 'true') return showToast(fxPickOffMsg || 'Essa opção não dá aqui.'); // V40.52.0: a folha fica aberta
+        fxPickDo(b.getAttribute('data-fx-k'));
     });
     box.addEventListener('change', (e) => { // "Outra" cor: o seletor do sistema
         const t = e.target;

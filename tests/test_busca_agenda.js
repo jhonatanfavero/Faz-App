@@ -128,7 +128,7 @@ server.storedSession = { access_token: 'tok', user: { id: UID, email: 'pessoa@te
   ok(rows()[1].classList.contains('on'), 'seta pra cima volta um');
   press(inp(), 'ArrowDown');
   press(inp(), 'Enter'); await sleep(60);
-  ok(modalOpen() && $('f-title').value === 'CONSULTA PROTOCOLOS' && T($('ag-label')) === '16 a 22 de nov', 'Enter abre o bloco escolhido (a sublista), na semana dele');
+  ok(modalOpen() && $('f-title').value === 'CONSULTA PROTOCOLOS' && T($('ag-label')) === '21 a 27 de nov', 'Enter abre o bloco escolhido (a sublista); a Semana começa no dia dele (V40.52.0: a janela de 7 dias)');
   ok(panel(), 'o painel continua lá atrás');
   press(d.body, 'Escape'); await sleep(30);
   ok(!modalOpen() && panel(), 'Esc fecha o bloco; a busca continua aberta');
@@ -138,7 +138,7 @@ server.storedSession = { access_token: 'tok', user: { id: UID, email: 'pessoa@te
   ok(panel() && rows().length === 6, 'voltou pro campo: o painel reabre com os mesmos resultados');
   // outra semana
   click(rows()[4]); await sleep(60);
-  ok(modalOpen() && $('f-title').value === 'Lucas ano que vem' && T($('ag-label')) === '4 a 10 de jan de 2027' && !!d.querySelector('#ag-cols [data-block="f_sx7"]'), 'clicar num resultado de outra semana: a Agenda vai até ela e o bloco abre');
+  ok(modalOpen() && $('f-title').value === 'Lucas ano que vem' && T($('ag-label')) === '5 a 11 de jan de 2027' && !!d.querySelector('#ag-cols [data-block="f_sx7"]'), 'clicar num resultado de outra semana: a Agenda vai até ela (a partir do dia dele) e o bloco abre');
   press(d.body, 'Escape'); await sleep(30);
   // visão Dia
   click(d.querySelector('.ag-view[data-view="day"]')); await sleep(40);

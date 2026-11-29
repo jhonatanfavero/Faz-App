@@ -61,10 +61,10 @@ server.storedSession = { access_token: 'tok', user: { id: UID, email: 'pessoa@te
   ok(cols().map((s) => s.querySelector('h2').textContent).join(',') === 'ALFA,BETA,GAMA,DELTA,OMEGA', 'listas na mesma ordem do celular: ' + cols().map((s) => s.querySelector('h2').textContent).join(', '));
   const counts = cols().map((s) => s.querySelectorAll('.card').length).join(',');
   ok(counts === '27,8,6,10,0', 'tarefas por lista: ' + counts + ' (as 19 sem columnId estão em ALFA)');
-  const projMins = local.tarefas.filter((t) => !t.columnId || t.columnId === 'col_geral').reduce((a, t) => a + t.duration, 0);
-  const fmt = (m) => { const h = Math.floor(m / 60), r = m % 60; return h > 0 && r > 0 ? `${h}h ${r}m` : h > 0 ? `${h}h` : `${r}m`; };
-  ok(colByName('ALFA').querySelector('header p').textContent.trim() === fmt(projMins) + ' planejados', 'total de tempo da lista ALFA: "' + colByName('ALFA').querySelector('header p').textContent.trim() + '"');
+  // V40.52.0: sem o "⏱ 2h planejados" (as tarefas das Listas não têm duração); a vazia continua dizendo "Vazia"
+  ok(!colByName('ALFA').querySelector('header p') && !/planejad/.test(colByName('ALFA').querySelector('header').textContent), 'lista com tarefas: sem o total de tempo no cabeçalho');
   ok(colByName('OMEGA').querySelector('header p').textContent.trim() === 'Vazia', 'lista vazia mostra "Vazia"');
+  ok(!d.querySelector('section.col .card .ph-clock'), 'os cartões não mostram duração');
   const tagged = local.tarefas.find((t) => t.tagId && t.microblocks.length);
   const tag = local.tags.find((t) => t.id === tagged.tagId);
   const card = d.querySelector(`.card[data-id="${tagged.id}"]`);
@@ -350,14 +350,17 @@ server.storedSession = { access_token: 'tok', user: { id: UID, email: 'pessoa@te
   const s1row = { ...T(s1.id) }, nBl = server.alive('blocos', UID).length;
   click(d.querySelector(`.card[data-id="${s1.id}"] [data-sched]`));
   const sug = $('f-sched-time').value, sugMin = +sug.slice(0, 2) * 60 + +sug.slice(3);
-  ok(visible('modal-task') && visible('f-sched') && $('f-sched-date').value === '2026-11-16' && sugMin >= 440 && !overlaps('2026-11-16', sugMin, s1row.duration), `botão de agendar do cartão abre já sugerindo hoje, no primeiro horário livre a partir de agora (${sug})`);
-  ok(/Vai ficar hoje, das /.test($('f-sched-info').textContent) && /A tarefa sai da lista/.test($('f-sched-info').textContent), 'explica o que vai acontecer: "' + $('f-sched-info').textContent + '"');
+  ok(visible('modal-task') && visible('f-sched') && $('f-sched-date').value === '2026-11-16' && sugMin >= 440 && !overlaps('2026-11-16', sugMin, 5), `botão de agendar do cartão abre já sugerindo hoje, no primeiro horário livre a partir de agora (${sug})`);
+  // V40.52.0: a tarefa não tem duração; o Agendar pede (começa vazia) e o cartão não tem a linha Duração
+  ok($('f-sched-dur').value === '' && $('f-dur-wrap').classList.contains('hidden') && /Escolha quanto tempo/.test($('f-sched-info').textContent), 'a Duração do Agendar começa vazia (e a tarefa não tem a linha Duração): "' + $('f-sched-info').textContent + '"');
+  change($('f-sched-dur'), '30');
+  ok(/Vai ficar hoje, das /.test($('f-sched-info').textContent) && /A tarefa sai da lista/.test($('f-sched-info').textContent), 'escolhida a duração, explica o que vai acontecer: "' + $('f-sched-info').textContent + '"');
   change($('f-sched-date'), '2026-11-21');
   ok($('f-sched-time').value === '07:00' && /Sáb 21\/11, das 07:00/.test($('f-sched-info').textContent), 'outro dia: sugere o começo do dia (07:00)');
   change($('f-sched-time'), '10:00'); server.log.length = 0; click($('f-sched-ok'));
   await waitFor(() => T(s1.id).deleted === true);
   const nb1 = server.alive('blocos', UID).find((b) => b.title === s1row.title && b.date === '2026-11-21');
-  ok(!!nb1 && /^f_\d+$/.test(nb1.id) && nb1.start_min === 600 && nb1.duration === s1row.duration && nb1.tag_id === s1row.tag_id && nb1.color === '#ec4899' && nb1.type === 'focus' && nb1.theme === 'focus' && nb1.completed === false && Array.isArray(nb1.linked_note_ids) && nb1.linked_note_ids.length === 0, 'Agendar cria o bloco no dia e horário escolhidos, com nome, duração, tag e cor');
+  ok(!!nb1 && /^f_\d+$/.test(nb1.id) && nb1.start_min === 600 && nb1.duration === 30 && nb1.tag_id === s1row.tag_id && nb1.color === '#ec4899' && nb1.type === 'focus' && nb1.theme === 'focus' && nb1.completed === false && Array.isArray(nb1.linked_note_ids) && nb1.linked_note_ids.length === 0, 'Agendar cria o bloco no dia e horário escolhidos, com nome, duração, tag e cor');
   ok(nb1.microblocks.length === s1row.microblocks.length && nb1.microblocks.every((m, i) => /^mb_\d+$/.test(m.id) && m.title === s1row.microblocks[i].title && m.done === false) && new Set(nb1.microblocks.map((m) => m.id)).size === nb1.microblocks.length, 'checklist vai junto: cada item com id próprio e desmarcado (como no app)');
   ok(T(s1.id).deleted === true && !d.querySelector(`.card[data-id="${s1.id}"]`) && server.alive('blocos', UID).length === nBl + 1 && /Agendado para Sáb 21\/11 às 10:00$/.test($('toast').textContent), 'a tarefa sai da lista e o aviso confirma: "' + $('toast').textContent + '"');
   const ops = server.log.filter((l) => l.op !== 'select').map((l) => l.op + ':' + l.t);
@@ -366,13 +369,13 @@ server.storedSession = { access_token: 'tok', user: { id: UID, email: 'pessoa@te
   click(d.querySelector(`.card[data-id="${s2.id}"]`));
   ok(visible('modal-task') && !visible('f-sched') && visible('f-schedule') && visible('f-col-wrap') && !visible('f-date-wrap') && !visible('f-done') && $('f-delete').textContent === 'Apagar tarefa', 'tarefa aberta pelo clique normal: campos de tarefa e botão "Agendar" no rodapé');
   click($('f-schedule'));
-  typeIn($('f-title'), 'Nome trocado antes de agendar'); change($('f-sched-date'), '2026-11-21'); change($('f-sched-time'), '10:00');
+  typeIn($('f-title'), 'Nome trocado antes de agendar'); change($('f-sched-date'), '2026-11-21'); change($('f-sched-time'), '10:00'); change($('f-sched-dur'), '45');
   ok(/Às 10:00 já tem bloco/.test($('f-sched-info').textContent), 'avisa antes quando o horário já está ocupado: "' + $('f-sched-info').textContent + '"');
   click($('f-sched-ok')); await waitFor(() => T(s2.id).deleted === true);
   const nb2 = server.alive('blocos', UID).find((b) => b.title === 'Nome trocado antes de agendar');
   ok(!!nb2 && nb2.start_min === 600 + nb1.duration && /já tinha bloco/.test($('toast').textContent), 'horário ocupado → entra logo depois; o que foi editado no cartão vai junto');
   const s3 = server.alive('tarefas', UID).find((t) => t.id !== back.id && !t.archived);
-  click(d.querySelector(`.card[data-id="${s3.id}"] [data-sched]`)); change($('f-sched-date'), '2026-11-22'); change($('f-sched-time'), '08:00');
+  click(d.querySelector(`.card[data-id="${s3.id}"] [data-sched]`)); change($('f-sched-date'), '2026-11-22'); change($('f-sched-time'), '08:00'); change($('f-sched-dur'), '30');
   server.failNext = 1; click($('f-sched-ok')); await sleep(250);
   ok(T(s3.id).deleted === false && !!d.querySelector(`.card[data-id="${s3.id}"]`) && !server.alive('blocos', UID).some((b) => b.date === '2026-11-22') && /Não foi possível salvar/.test($('toast').textContent), 'sem internet na hora de agendar: nada muda, a tarefa continua na lista');
   click($('tab-agenda')); click($('ag-today')); await sleep(60);
@@ -405,21 +408,22 @@ server.storedSession = { access_token: 'tok', user: { id: UID, email: 'pessoa@te
     click(pop.querySelector('[data-cal-nav="-1"]')); click(pop.querySelector('[data-cal-nav="-1"]'));
     click(pop.querySelector('[data-cal-day="2026-11-21"]'));
     ok(!visible('cal-pop') && $('f-sched-date').value === '2026-11-21' && lbl('f-sched-date') === 'Sáb, 21/11/2026' && $('f-sched-time').value === '07:00' && sel('f-sched-time', 'time-h').value === '7' && sel('f-sched-time', 'time-m').value === '0', 'clicar no dia escolhe, fecha o calendário e sugere o horário');
+    pickSel($('f-sched-dur'), '30'); // V40.52.0: a duração é escolhida no Agendar
     pickSel(sel('f-sched-time', 'time-h'), '15'); pickSel(sel('f-sched-time', 'time-m'), '35');
-    ok($('f-sched-time').value === '15:35' && /das 15:35 às/.test($('f-sched-info').textContent), 'hora e minuto em 24h: "' + $('f-sched-info').textContent + '"');
+    ok($('f-sched-time').value === '15:35' && /das 15:35 às 16:05/.test($('f-sched-info').textContent), 'hora e minuto em 24h: "' + $('f-sched-info').textContent + '"');
     click(d.querySelector('[data-date-for="f-sched-date"]')); key(d.body, 'Escape');
     ok(!visible('cal-pop') && visible('modal-task'), 'Esc fecha só o calendário; o cartão continua aberto');
     // a mão, pelo painel de agendar
     click($('f-sched-hand'));
     ok(!visible('modal-task') && $('tab-agenda').classList.contains('on') && visible('ag-place') && $('ag-place-title').textContent === q1.title && /espaço tracejado/.test($('ag-place-hint').textContent), 'a mão fecha o cartão, abre a aba Agenda e mostra a tarefa "na mão"');
     const g16 = gaps().filter((g) => g.dataset.gapDay === '2026-11-16').map((g) => +g.dataset.gapStart);
-    ok(new Set(gaps().map((g) => g.dataset.gapDay)).size === 7 && g16.length >= 1 && g16.every((st) => st >= 440 && !overlap('2026-11-16', st, q1.duration)), `os 7 dias mostram os espaços livres onde a tarefa cabe; hoje só a partir de agora (${g16.map(hhmm).join(', ')})`);
+    ok(new Set(gaps().map((g) => g.dataset.gapDay)).size === 7 && g16.length >= 1 && g16.every((st) => st >= 440 && !overlap('2026-11-16', st, 30)), `os 7 dias mostram os espaços livres onde a tarefa cabe (com os 30 min escolhidos no Agendar); hoje só a partir de agora (${g16.map(hhmm).join(', ')})`);
     click(d.querySelector('#ag-cols [data-block]'));
     ok(!visible('modal-task') && /espaço livre/.test($('toast').textContent), 'com a tarefa na mão, clicar num bloco não abre o cartão');
     const gq = gaps().find((g) => g.dataset.gapDay === '2026-11-19'), gst = +gq.dataset.gapStart;
     click(gq); await waitFor(() => T(q1.id).deleted === true);
     const nbq = server.alive('blocos', UID).find((b) => b.title === q1.title && b.date === '2026-11-19');
-    ok(!!nbq && nbq.start_min === gst && nbq.duration === q1.duration && /^f_\d+$/.test(nbq.id) && !visible('ag-place') && gaps().length === 0 && /Agendado para Qui 19\/11 às/.test($('toast').textContent), `clicar em "${gq.textContent.trim()}" coloca o bloco ali, tira a tarefa da lista e solta a mão`);
+    ok(!!nbq && nbq.start_min === gst && nbq.duration === 30 && /^f_\d+$/.test(nbq.id) && !visible('ag-place') && gaps().length === 0 && /Agendado para Qui 19\/11 às/.test($('toast').textContent), `clicar em "${gq.textContent.trim()}" coloca o bloco ali, tira a tarefa da lista e solta a mão`);
     // a mão direto no cartão + visão Dia
     click($('tab-listas')); await sleep(40);
     const q2 = liveTasks()[0];
@@ -428,9 +432,12 @@ server.storedSession = { access_token: 'tok', user: { id: UID, email: 'pessoa@te
     click(d.querySelector('#ag-cols .ag-day-btn[data-day="2026-11-22"]')); await sleep(40);
     ok(visible('ag-place') && /Clique no horário/.test($('ag-place-hint').textContent) && $('ag-timeline').classList.contains('placing'), 'clicar no nome do dia abre a visão Dia, ainda com a tarefa na mão');
     $('ag-timeline').dispatchEvent(new w.MouseEvent('click', { bubbles: true, clientY: 3.2 * 150 })); // 150 min abaixo do começo da régua (07:00)
+    await waitFor(() => visible('ag-dur-pop')); // V40.52.0: a tarefa da mão (sem duração): "Quanto tempo?"
+    ok(visible('ag-dur-pop') && /começa às 09:30/.test($('ag-dur-sub').textContent) && T(q2.id).deleted === false, 'clicar na régua com a tarefa sem duração abre o "Quanto tempo?" ("' + $('ag-dur-sub').textContent + '")');
+    click(d.querySelector('#ag-dur-grid [data-dur="60"]'));
     await waitFor(() => T(q2.id).deleted === true);
     const nb2 = server.alive('blocos', UID).find((b) => b.title === q2.title && b.date === '2026-11-22');
-    ok(!!nb2 && nb2.start_min === 570 && !visible('ag-place') && !$('ag-timeline').classList.contains('placing'), 'na visão Dia, clicar na régua coloca no horário clicado (09:30)');
+    ok(!!nb2 && nb2.start_min === 570 && nb2.duration === 60 && !visible('ag-place') && !$('ag-timeline').classList.contains('placing'), 'na visão Dia, clicar na régua e escolher 1h coloca no horário clicado (09:30)');
     // cancelar, Esc, trocar de aba, falha de rede
     click(d.querySelector('.ag-view[data-view="week"]')); click($('tab-listas')); await sleep(40);
     const q3 = liveTasks()[0];
@@ -444,8 +451,9 @@ server.storedSession = { access_token: 'tok', user: { id: UID, email: 'pessoa@te
     ok(!visible('ag-place') && !!d.querySelector(`.card[data-id="${q3.id}"]`), 'voltar pra aba Listas com a tarefa na mão: ela continua lá');
     click(d.querySelector(`.card[data-id="${q3.id}"] [data-hand]`));
     const nBl = server.alive('blocos', UID).length;
-    server.failNext = 1; click(gaps()[0]); await sleep(250);
-    ok(T(q3.id).deleted === false && server.alive('blocos', UID).length === nBl && visible('ag-place') && /Não foi possível salvar/.test($('toast').textContent), 'sem internet ao colocar: nada muda e a tarefa volta pra mão');
+    click(gaps()[0]); await waitFor(() => visible('ag-dur-pop'));
+    server.failNext = 1; click(d.querySelector('#ag-dur-grid .ag-dur-opt:not(.nao)')); await sleep(250);
+    ok(T(q3.id).deleted === false && server.alive('blocos', UID).length === nBl && visible('ag-place') && /Não foi possível salvar/.test($('toast').textContent) && /o tempo você escolhe/.test($('ag-place-meta').textContent), 'sem internet ao colocar: nada muda e a tarefa volta pra mão (sem duração de novo)');
     click($('ag-place-cancel'));
     click(d.querySelector('#ag-cols [data-block]'));
     ok(visible('modal-task') && /^.{3}, \d{2}\/\d{2}\/\d{4}/.test(lbl('f-date')) && sel('f-start', 'time-h').value !== '' && sel('f-start', 'time-m').value !== '', 'o cartão do bloco usa os mesmos controles de dia e hora: ' + lbl('f-date') + ' ' + $('f-start').value);

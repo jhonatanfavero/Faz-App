@@ -176,6 +176,7 @@ const waitFor = async (fn, ms = 9000) => { const t0 = Date.now(); while (Date.no
   w.scheduleBacklogItem(T1.id);
   ok(J('pendingIntent').goalId === G_AGUA, 'agendar: a meta vai pra mão');
   emptyEl().click(); await sleep(20);
+  d.querySelector('#fx-pick-list [data-fx-k="30"]').click(); await sleep(20); // V40.52.0: "Quanto tempo?"
   const B2 = J(`db.find((b) => b.title === ${JSON.stringify(T1.title)} && b.date === '${TODAY}' && b.goalId)`);
   ok(B2 && B2.goalId === G_AGUA && !ev(`backlogDb.some((x) => x.id === ${JSON.stringify(T1.id)})`), 'soltou: o bloco nasce com a meta da tarefa');
   w.toggleBlockCompletion(B2.id, stop); await sleep(20);
@@ -382,6 +383,7 @@ const waitFor = async (fn, ms = 9000) => { const t0 = Date.now(); while (Date.no
   // agendar pelo cartão
   click(pd.querySelector(`.card[data-id="${ptask.id}"]`)); await sleep(30);
   click($$('f-schedule')); await sleep(20);
+  change($$('f-sched-dur'), '30'); // V40.52.0: a duração é escolhida no Agendar
   P.eval && 0;
   click($$('f-sched-ok') || pd.querySelector('#f-sched [data-sched-ok], #f-sched button.bg-focus')); await waitFor(() => row('tarefas', ptask.id).deleted === true); await settle();
   const nb = [...srv.tables.blocos.values()].find((r) => r.user_id === UID && !r.deleted && r.title === ptask.title && r.goal_id);

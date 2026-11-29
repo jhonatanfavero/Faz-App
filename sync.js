@@ -60,7 +60,7 @@
     var ORDERED = { listas: true, tags: true, tarefas: true, blocos: false, rotinas: false, notas: false, financas: false, metas_listas: true, metas: true, metas_dias: false };
     var NEWEST_FIRST = { rotinas: true, notas: true };
     var FIELDS = {
-        tarefas: ['column_id', 'title', 'duration', 'tag_id', 'microblocks', 'position', 'color', 'archived', 'goal_id'], // V40.34.0: + goal_id (meta ligada)
+        tarefas: ['column_id', 'title', 'duration', 'tag_id', 'microblocks', 'position', 'color', 'archived', 'goal_id', 'linked_note_ids'], // V40.34.0: + goal_id (meta ligada); V40.52.0: + linked_note_ids (notas da tarefa)
         listas: ['name', 'is_default', 'position', 'created_ms', 'quadro_id'], // V40.47.0: + quadro_id (a lista está compartilhada com esse quadro)
         tags: ['name', 'color', 'position'],
         blocos: ['date', 'start_min', 'duration', 'title', 'type', 'theme', 'tag_id', 'microblocks', 'completed', 'was_delayed', 'linked_note_ids', 'color', 'archived', 'cards', 'goal_id', 'column_id'],
@@ -195,12 +195,14 @@
                     microblocks: Array.isArray(it.microblocks) ? clone(it.microblocks) : [],
                     color: hex6(it.color),
                     archived: !!it.__archived,
-                    goal_id: goalRef(it.goalId) // V40.34.0
+                    goal_id: goalRef(it.goalId), // V40.34.0
+                    linked_note_ids: Array.isArray(it.linkedNoteIds) ? clone(it.linkedNoteIds) : [] // V40.52.0
                 };
             },
             item: function (r, prev) {
                 var it = prev ? Object.assign({}, prev) : { id: r.id };
                 if (goalRef(r.goal_id)) it.goalId = goalRef(r.goal_id); else delete it.goalId; // V40.34.0
+                if (Array.isArray(r.linked_note_ids) && r.linked_note_ids.length) it.linkedNoteIds = clone(r.linked_note_ids); else delete it.linkedNoteIds; // V40.52.0 (sem nota: sem a chave)
                 it.title = r.title;
                 it.duration = r.duration;
                 it.tagId = r.tag_id || null;
@@ -470,6 +472,7 @@
             if (kind === 'tags') { if (!HEX.test(String(c.color || ''))) c.color = '#a1a1aa'; }
             else if ('color' in c) c.color = hex6(c.color);
             if (kind === 'tarefas' && !SAFE_ID.test(String(c.column_id))) c.column_id = DEFAULT_COL;
+            if (kind === 'tarefas') c.linked_note_ids = (Array.isArray(c.linked_note_ids) ? c.linked_note_ids : []).filter(function (x) { return typeof x === 'string' && SAFE_ID.test(x); }); // V40.52.0
             if (kind === 'listas') c.quadro_id = uuidRef(c.quadro_id); // V40.47.0
             if (kind === 'blocos') {
                 c.date = String(c.date || '').slice(0, 10);
@@ -1156,7 +1159,7 @@
     var LIB_URL = 'libs/supabase-js/supabase.js'; // V40.10.0: cópia local, versão travada (ver libs/README.md)
     var KINDS = CORE.KINDS;
     var SELECT = {
-        tarefas: 'id,column_id,title,duration,tag_id,microblocks,position,color,archived,goal_id,deleted', // V40.34.0: + goal_id
+        tarefas: 'id,column_id,title,duration,tag_id,microblocks,position,color,archived,goal_id,linked_note_ids,deleted', // V40.34.0: + goal_id; V40.52.0: + linked_note_ids
         listas: 'id,name,is_default,position,created_ms,quadro_id,deleted', // V40.47.0: + quadro_id
         tags: 'id,name,color,position,deleted',
         blocos: 'id,date,start_min,duration,title,type,theme,tag_id,microblocks,completed,was_delayed,linked_note_ids,color,archived,cards,goal_id,column_id,deleted,updated_at', // V40.24.0: + cards (sublista); V40.34.0: + goal_id; V40.38.0: + column_id

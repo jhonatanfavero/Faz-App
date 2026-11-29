@@ -119,14 +119,14 @@ server.storedSession = { access_token: 'tok', user: { id: UID, email: 'pessoa@te
   key($('f-card-q'), 'Enter');
   await waitFor(() => cards().length === 5 && row('tarefas', TASK.id).deleted === true);
   const c5 = cards()[4];
-  ok(c5.title === 'Tarefa 1' && c5.tagId === TASK.tag_id && c5.columnId === TASK.column_id && c5.duration === TASK.duration && c5.microblocks.length === 3 && row('tarefas', TASK.id).deleted === true && /^Entrou na sublista/.test(toastTxt()), 'Enter traz a primeira: entra na sublista inteira e sai da Lista');
+  ok(c5.title === 'Tarefa 1' && c5.tagId === TASK.tag_id && c5.columnId === TASK.column_id && c5.duration === undefined && c5.microblocks.length === 3 && row('tarefas', TASK.id).deleted === true && /^Entrou na sublista/.test(toastTxt()), 'Enter traz a primeira: entra na sublista inteira (V40.52.0: sem tempo) e sai da Lista');
   key($('f-card-q'), 'Escape');
   ok(!visible('f-card-pick') && visible('modal-task'), 'Esc fecha só a busca');
   // voltar pra lista
   click(d.querySelector('#f-cards [data-fc-list="' + c5.id + '"]'));
   await waitFor(() => cards().length === 4);
   const back = server.alive('tarefas', UID).find((t) => t.title === 'Tarefa 1');
-  ok(back && back.column_id === TASK.column_id && back.duration === TASK.duration && back.tag_id === TASK.tag_id && back.microblocks.length === 3 && back.microblocks.every((m) => m.done === false) && /^Voltou pra lista GAMA/.test(toastTxt()), 'voltou pra lista de onde veio (GAMA), inteira');
+  ok(back && back.column_id === TASK.column_id && Number.isInteger(back.duration) && back.tag_id === TASK.tag_id && back.microblocks.length === 3 && back.microblocks.every((m) => m.done === false) && /^Voltou pra lista GAMA/.test(toastTxt()), 'voltou pra lista de onde veio (GAMA), inteira');
   // apagar cartão
   click(d.querySelector('#f-cards [data-fc-del="' + c4.id + '"]'));
   await dlg();
@@ -205,7 +205,7 @@ server.storedSession = { access_token: 'tok', user: { id: UID, email: 'pessoa@te
   click(dayEl(ns.id).querySelector('[data-sub-drop]'));
   await waitFor(() => row('tarefas', hid).deleted === true);
   const got = row('blocos', ns.id).cards[0];
-  ok(got && got.title === ht.title && got.columnId === ht.column_id && got.duration === ht.duration && !visible('ag-place') && /^Entrou na sublista Sublista/.test(toastTxt()), 'a tarefa entrou na sublista (com a lista de origem) e saiu da Lista');
+  ok(got && got.title === ht.title && got.columnId === ht.column_id && got.duration === undefined && !visible('ag-place') && /^Entrou na sublista Sublista/.test(toastTxt()), 'a tarefa entrou na sublista (com a lista de origem) e saiu da Lista');
   // na Semana, clicando no cartão da sublista
   click($('tab-listas'));
   const hand2 = d.querySelector('#columns [data-hand]'), hid2 = hand2.dataset.hand;

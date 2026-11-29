@@ -69,7 +69,7 @@ const UID = '11111111-1111-1111-1111-111111111111';
   el.click();
   s1 = get(S1);
   const c1 = s1.cards[1];
-  ok(s1.cards.length === 2 && c1.title === 'Tarefa 1' && c1.tagId === T1.tagId && c1.duration === 15 && c1.columnId === 'col_1700000008000' && c1.microblocks.length === 3 && c1.microblocks.every((m) => m.done === false), 'a tarefa entrou inteira: nome, tag, tempo, lista de origem e checklist');
+  ok(s1.cards.length === 2 && c1.title === 'Tarefa 1' && c1.tagId === T1.tagId && c1.duration === undefined && c1.columnId === 'col_1700000008000' && c1.microblocks.length === 3 && c1.microblocks.every((m) => m.done === false), 'a tarefa entrou inteira: nome, tag, lista de origem e checklist (V40.52.0: sem tempo, a tarefa da Lista não tem)');
   ok(!ev("backlogDb.some((i) => i.id === 'bl_1700000011000')") && ev('pendingIntent') === null && lastToast() === 'Entrou na sublista Pendências rápidas', 'saiu da Lista (igual a agendar) e avisou: "' + lastToast() + '"');
   el = subEl(S1);
   ok(el.querySelectorAll('.sub-card').length === 2 && el.querySelector('.sub-count').textContent === '0/2' && el.querySelectorAll('.sub-card')[1].querySelector('.sub-card-mb').textContent.trim() === '0/3', 'a sublista mostra os 2 cartões, "0/2" e a checklist do cartão (0/3)');
@@ -129,7 +129,7 @@ const UID = '11111111-1111-1111-1111-111111111111';
   w.openSublistCard(S1, cc.id, {});
   w.subCardToListFromModal();
   const back = JSON.parse(ev("JSON.stringify(backlogDb[backlogDb.length - 1])"));
-  ok(back.title === 'Tarefa 1 (revisada)' && back.columnId === 'col_1700000008000' && back.duration === 15 && back.tagId === TAG2 && back.color === '#3b82f6' && back.microblocks.length === 5 && back.microblocks.every((m) => m.done === false) && /^bl_\d+_[a-z0-9]+$/.test(back.id), 'voltou pra lista de onde veio (GAMA), com tempo, etiqueta, cor e checklist');
+  ok(back.title === 'Tarefa 1 (revisada)' && back.columnId === 'col_1700000008000' && back.duration === undefined && back.tagId === TAG2 && back.color === '#3b82f6' && back.microblocks.length === 5 && back.microblocks.every((m) => m.done === false) && /^bl_\d+_[a-z0-9]+$/.test(back.id), 'voltou pra lista de onde veio (GAMA), com etiqueta, cor e checklist (sem tempo, como entrou)');
   await sleep(20);
   ok(get(S1).cards.length === 1 && $('undo-bar-msg').textContent === 'Voltou pra lista GAMA' && !$('undo-bar').classList.contains('hidden') && modal.classList.contains('hidden'), 'saiu da sublista e avisou na barrinha do Desfazer: "' + $('undo-bar-msg').textContent + '"'); // V40.38.0: antes, aviso vermelho
   // apagar: 2 toques
@@ -155,7 +155,7 @@ const UID = '11111111-1111-1111-1111-111111111111';
   retBtn.click();
   s1 = get(S1);
   ok(ev('backlogDb.length') === nBl + 2 && s1.cards.length === 1 && s1.cards[0].done && s1.completed === true && lastToast() === '2 cartões voltaram pra Lista', 'os 2 não feitos voltaram pra Lista (lista padrão); sobrou o feito e a sublista ficou concluída');
-  ok(ev("backlogDb.slice(-2).every((i) => i.columnId === 'col_geral' && i.duration === 30)"), 'cartão criado na sublista volta pra lista padrão com 30 min');
+  ok(ev("backlogDb.slice(-2).every((i) => i.columnId === 'col_geral' && i.duration === undefined)"), 'cartão criado na sublista volta pra lista padrão (V40.52.0: sem duração, como toda tarefa da Lista)');
   // duplicar (cópia única): cartões copiados e desmarcados, ids novos
   ['Cartão X', 'Cartão Y'].forEach((t) => { const i = $('sub-input-' + S1) || { value: '' }; i.value = t; w.addSublistCard(S1, i, {}); });
   w.duplicateTask(S1, { stopPropagation() {} });

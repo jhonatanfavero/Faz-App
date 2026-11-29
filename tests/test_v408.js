@@ -104,11 +104,11 @@ const waitFor = async (fn, ms = 9000) => { const t0 = Date.now(); while (Date.no
   const step = (c, d) => w.eval(`fazStepDuration(${c}, ${d})`);
   ok([step(30, -15), step(15, -15), step(10, -15), step(5, -15), step(20, -15)].join() === '15,10,5,5,15', 'botão −: 30→15→10→5 (para no 5; 20→15)');
   ok([step(5, 15), step(10, 15), step(15, 15), step(480, 15)].join() === '10,15,30,480', 'botão +: 5→10→15→30 (teto 8h)');
+  // V40.52.0: a tarefa das Listas não tem mais duração (o "Quanto tempo?" tem 5 min, ao pôr num horário)
   w.openBacklogForm(); $('backlog-input').value = 'Tarefa relâmpago';
-  w.changeBacklogFormDuration(-15); w.changeBacklogFormDuration(-15); w.changeBacklogFormDuration(-15);
   w.saveBacklogForm();
   const five = w.eval("backlogDb.find(x => x.title === 'Tarefa relâmpago')");
-  ok(five && five.duration === 5, 'tarefa de 5 min criada pelo formulário');
+  ok(five && five.duration === undefined && !$('bl-form-dur-label') && w.eval('ASK_DURS[0]') === 5, 'tarefa criada pelo formulário sem duração (o "Quanto tempo?" começa em 5 min)');
   ok(w.document.querySelectorAll('.sheet-dur-btn[data-time="5"], .sheet-dur-btn[data-time="10"], .float-dur-btn[data-time="5"]').length === 3, 'chips 5m/10m na criação de bloco');
   const d = new w.Date(), p = (n) => String(n).padStart(2, '0'), today = `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}`;
   w.eval(`db.push({ id: 'f_nano5', type: 'focus', title: 'Cinco <b>min</b>', startMin: 23*60, duration: 5, date: '${today}', microblocks: [], completed: false, theme: 'focus', tagId: null, linkedNoteIds: [], expanded: false },
@@ -121,7 +121,7 @@ const waitFor = async (fn, ms = 9000) => { const t0 = Date.now(); while (Date.no
   ok(w.eval("db.find(x => x.id === 'f_nano5').expanded") === true, 'tocar no bloco de 5 min expande');
   await waitFor(() => server.get('blocos', UID, 'f_nano5') && server.get('tarefas', UID, five.id), 7000);
   if (!server.get('blocos', UID, 'f_nano5')) console.log('     [debug]', $('sync-last').textContent, '| busy?', JSON.stringify({ form: !$('backlog-form-view').classList.contains('hidden'), act: w.document.activeElement && w.document.activeElement.tagName + '#' + w.document.activeElement.id, modal: !!w.eval('getOpenModal()'), intent: !!w.eval('pendingIntent') }), '| log:', JSON.stringify(server.log.slice(-3)));
-  ok(!!server.get('blocos', UID, 'f_nano5') && server.get('blocos', UID, 'f_nano5').duration === 5 && server.get('tarefas', UID, five.id).duration === 5, '5 min aceitos pela nuvem (bloco e tarefa)');
+  ok(!!server.get('blocos', UID, 'f_nano5') && server.get('blocos', UID, 'f_nano5').duration === 5 && server.get('tarefas', UID, five.id).duration === 30, '5 min aceitos pela nuvem no bloco (V40.52.0: a tarefa sem duração sobe com os 30 de sempre da coluna, sem uso)');
 
   console.log('\nF) Backup: aceita os reais, recusa campos estruturais malformados:');
   ok(backups.every((b) => w.fazBackupLooksSafe ? true : true) && backups.every((b) => w.eval('fazBackupLooksSafe')(b.data)), `os ${backups.length} backups de teste passam na validação`);

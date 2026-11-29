@@ -30,7 +30,9 @@ const EU = 'aaaaaaaa-1111-4111-8111-111111111111', ELA = 'bbbbbbbb-2222-4222-822
   const hidden = (id) => $(id).classList.contains('hidden');
   const days = () => [...d.querySelectorAll('#header-filters-row [data-agw]')];
   ev('activeDateObj = new Date(2026, 10, 18); runRealTimeEngine(); renderTimeline();');
-  ok(days().length === 7 && days().map((b) => T(b.querySelector('.agw-l'))).join('') === 'STQQSSD' && days()[0].dataset.agw === '2026-11-16' && days()[6].dataset.agw === '2026-11-22', 'a tira: os 7 dias da semana do dia aberto, de segunda (16) a domingo (22)');
+  // V40.52.0 (escolha dele em 29/11): a tira são 7 dias a partir do dia aberto quando ela começou (o app abre em hoje,
+  // domingo 15); tocar/ir pra um dia dentro dela não mexe nela (era de segunda a domingo)
+  ok(days().length === 7 && days().map((b) => T(b.querySelector('.agw-l'))).join('') === 'DSTQQSS' && days()[0].dataset.agw === '2026-11-15' && days()[6].dataset.agw === '2026-11-21', 'a tira: 7 dias a partir de hoje (domingo 15 a sábado 21), com o dia aberto (18) dentro');
   ok(days().filter((b) => b.classList.contains('on')).map((b) => b.dataset.agw).join() === '2026-11-18', 'o dia aberto (18) aceso');
   const comBloco = ev("JSON.stringify([...new Set(db.filter(b => b.type !== 'empty').map(b => b.date))])");
   ok(days().every((b) => b.querySelector('.agw-b').classList.contains('tem') === JSON.parse(comBloco).includes(b.dataset.agw)), 'a bolinha só nos dias que têm bloco');
@@ -46,9 +48,12 @@ const EU = 'aaaaaaaa-1111-4111-8111-111111111111', ELA = 'bbbbbbbb-2222-4222-822
   const fire = (target, type, pts, changed) => { const e = new w.Event(type, { bubbles: true, cancelable: true }); e.touches = pts.map(([clientX, clientY]) => ({ clientX, clientY })); e.changedTouches = (changed || pts).map(([clientX, clientY]) => ({ clientX, clientY })); target.dispatchEvent(e); };
   fire(strip, 'touchstart', [[300, 60]]); fire(strip, 'touchend', [], [[150, 64]]);
   const next = new Date(sd + 'T12:00:00'); next.setDate(next.getDate() + 7);
-  ok(ev('getActiveDateStr()') === next.toISOString().slice(0, 10), 'arrastar a tira pra esquerda: a semana seguinte (o mesmo dia da semana)');
+  ok(ev('getActiveDateStr()') === next.toISOString().slice(0, 10) && days()[0].dataset.agw === '2026-11-22' && days()[6].dataset.agw === '2026-11-28', 'arrastar a tira pra esquerda: os 7 dias seguintes (22 a 28; o dia aberto anda 7)');
   fire(strip, 'touchstart', [[100, 60]]); fire(strip, 'touchend', [], [[260, 60]]);
-  ok(ev('getActiveDateStr()') === sd, 'pra direita: volta a semana');
+  ok(ev('getActiveDateStr()') === sd && days()[0].dataset.agw === '2026-11-15', 'pra direita: volta os 7 dias');
+  ev("activeDateObj = new Date(2026, 11, 3); runRealTimeEngine(); renderTimeline();");
+  ok(days()[0].dataset.agw === '2026-12-03' && days()[6].dataset.agw === '2026-12-09', 'o dia aberto foi pra fora da tira (03/12, pelo calendário): ela passa a começar nele (03 a 09)');
+  ev("activeDateObj = new Date(2026, 10, 15); runRealTimeEngine(); renderTimeline();");
   // o ⋯
   ok(!$('ag-more-btn').classList.contains('on') && hidden('ag-more-modal'), 'o ⋯ apagado (nada ligado), fechado');
   $('ag-more-btn').click(); await sleep(10);

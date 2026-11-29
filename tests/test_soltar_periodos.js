@@ -69,7 +69,9 @@ const show = (l) => l.map((s) => (s.name || '·') + ' ' + hhmm(s.a) + '-' + hhmm
   const zones = () => [...d.querySelectorAll('#blocks-container .tl-pz')];
   const zinfo = () => zones().map((z) => z.dataset.perName + ' ' + (z.dataset.perStart ? hhmm(+z.dataset.perStart) : '-') + ' ' + [...z.classList].filter((c) => c !== 'tl-pz').join('.'));
   const day = (ds) => JSON.parse(ev(`JSON.stringify(db.filter((b) => b.date === '${ds}').map((b) => [b.title, b.startMin, b.duration]).sort((a, b) => a[1] - b[1]))`));
-  const hand = (date) => { ev(`activeDateObj = new Date(${date}); renderTimeline();`); const id = ev('backlogDb[0].id'), t = ev('backlogDb[0].title'); ev(`scheduleBacklogItem('${id}')`); return { id, t, du: ev('pendingIntent.duration') }; };
+  // V40.52.0: a tarefa das Listas vai pra mão sem duração ("Quanto tempo?" no toque; test_v40520.js). Aqui, que é sobre as
+  // partes dos períodos, a mão leva 30 min, como antes (o mesmo que escolher na faixa)
+  const hand = (date) => { ev(`activeDateObj = new Date(${date}); renderTimeline();`); const id = ev('backlogDb[0].id'), t = ev('backlogDb[0].title'); ev(`scheduleBacklogItem('${id}'); changeFloatDuration(30);`); return { id, t, du: ev('pendingIntent.duration') }; };
   ok(J(JSON.parse(ev('JSON.stringify(periodsDb)')).map((p) => p.name)) === J(['Madrugada', 'Manhã', 'Tarde', 'Noite']) && ev('START_HOUR') === 7 && ev('END_HOUR') === 24,
     'os períodos dos dados de teste (Madrugada, Manhã 06:00-12:00, Tarde 12:00-18:00, Noite 18:00-23:59), dia das 07:00 às 24:00');
 
@@ -188,6 +190,8 @@ const show = (l) => l.map((s) => (s.name || '·') + ' ' + hhmm(s.a) + '-' + hhmm
   await waitFor(() => pd.querySelectorAll('section.col').length >= 1, 8000);
   await waitFor(() => cloud('2026-11-16').length >= 12, 8000);
 
+  // V40.52.0: a tarefa vai pra mão sem duração; clicar num horário abre o "Quanto tempo?" (aqui, 30 min)
+  const pickDur = async (m) => { await waitFor(() => !Q('ag-dur-pop').classList.contains('hidden'), 3000); click(pd.querySelector('#ag-dur-grid [data-dur="' + m + '"]')); };
   // C1) Semana com a tarefa na mão
   const handBtn = pd.querySelector('[data-hand]'), handId = handBtn.dataset.hand;
   click(handBtn);
@@ -199,7 +203,7 @@ const show = (l) => l.map((s) => (s.name || '·') + ' ' + hhmm(s.a) + '-' + hhmm
   const g18 = [...pd.querySelectorAll('#ag-cols .ag-list[data-day="2026-11-18"] .ag-gap')];
   ok(g18.every((g) => g.classList.contains('per') && g.querySelector('.ag-per') && g.dataset.perName === g.querySelector('.ag-per').textContent) && g18[1].dataset.gapStart === '720',
     'cada botão com a etiqueta do período e o horário dele (data-gap-start)');
-  click(g18[1]);
+  click(g18[1]); await pickDur(30);
   await waitFor(() => cloud('2026-11-18').length === 1 && /18\/11/.test(Q('toast').textContent), 6000);
   await waitFor(() => !server.alive('tarefas', UID).some((t) => t.id === handId), 6000);
   const placed = cloud('2026-11-18')[0];
@@ -231,14 +235,14 @@ const show = (l) => l.map((s) => (s.name || '·') + ' ' + hhmm(s.a) + '-' + hhmm
   const band = pd.querySelector('#ag-timeline .ag-cgap');
   ok(J(pchips()) === J(['Manhã 07:00 per-manha', 'Tarde 12:00 per-tarde', 'Noite 18:00 per-noite']) && band.classList.contains('has-per') && band.contains(pd.querySelector('.ag-pchip')),
     'Dia livre compactado (20/11): a faixa tem as partes: ' + pchips().join(' | '));
-  click(pd.querySelector('#ag-timeline .ag-pchip[data-per-name="Noite"]'));
+  click(pd.querySelector('#ag-timeline .ag-pchip[data-per-name="Noite"]')); await pickDur(30);
   await waitFor(() => cloud('2026-11-20').length === 1, 6000);
   ok(cloud('2026-11-20')[0] && cloud('2026-11-20')[0].start_min === 1080, 'clicar na Noite da faixa: às 18:00');
   click(pd.querySelector('[data-hand]'));
   await waitFor(() => pd.querySelector('#ag-cols .ag-gap'), 4000);
   click(pd.querySelector('#ag-cols .ag-day-btn[data-day="2026-11-21"]')); await sleep(60);
   await waitFor(() => pd.querySelector('#ag-timeline .ag-cgap.has-per'), 3000);
-  click(pd.querySelector('#ag-timeline .ag-cgap'));
+  click(pd.querySelector('#ag-timeline .ag-cgap')); await pickDur(30);
   await waitFor(() => cloud('2026-11-21').length === 1, 6000);
   ok(cloud('2026-11-21')[0] && cloud('2026-11-21')[0].start_min === 420, 'clicar na faixa fora das partes: o de sempre (o começo, 07:00)');
   ok(!pd.querySelector('#ag-timeline .ag-pchip'), 'sem a tarefa na mão, a faixa volta a ser só o horário livre');

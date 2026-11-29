@@ -113,7 +113,7 @@ const C = Object.fromEntries(local.listas.map((c) => [c.name, c.id]));
   console.log('\nD) Agendar = um passo só:');
   const S1 = cardsIn('ALFA')[1], s1 = { ...row('tarefas', S1) }, nB = server.alive('blocos', UID).length;
   click(d.querySelector(`.card[data-id="${S1}"] [data-sched]`));
-  change($('f-sched-date'), '2026-11-21'); change($('f-sched-time'), '10:00'); click($('f-sched-ok'));
+  change($('f-sched-date'), '2026-11-21'); change($('f-sched-time'), '10:00'); change($('f-sched-dur'), '30'); click($('f-sched-ok')); // V40.52.0: a duração é escolhida no Agendar
   await waitFor(() => row('tarefas', S1).deleted === true); await settle();
   const NB = server.alive('blocos', UID).find((b) => b.title === s1.title && b.date === '2026-11-21');
   ok(!!NB && server.alive('blocos', UID).length === nB + 1, 'agendou: bloco novo no sábado e a tarefa saiu da lista');

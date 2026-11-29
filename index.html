@@ -131,7 +131,10 @@
                     <i class="ph ph-x"></i>
                 </button>
             </div>
-            <div class="flex gap-2">
+            <!-- V40.52.0: tarefa das Listas na mão vem sem duração: os botões somem e fica a linha #floating-ask
+                 (o tempo é escolhido no "Quanto tempo?", ao tocar no horário) -->
+            <p id="floating-ask" class="hidden text-[12px] font-semibold text-zinc-500 flex items-center gap-1.5"><i class="ph ph-timer text-base text-app-focus"></i>O tempo você escolhe ao tocar no horário</p>
+            <div id="floating-durs" class="flex gap-2">
                 <button class="float-dur-btn flex-1 py-1.5 rounded bg-zinc-100 text-zinc-500 hover:bg-zinc-200 text-xs font-bold transition" data-time="5" onclick="changeFloatDuration(5)">5m</button>
                 <button class="float-dur-btn flex-1 py-1.5 rounded bg-zinc-100 text-zinc-500 hover:bg-zinc-200 text-xs font-bold transition" data-time="15" onclick="changeFloatDuration(15)">15m</button>
                 <button class="float-dur-btn flex-1 py-1.5 rounded bg-app-focus text-white text-xs font-bold transition shadow-md" data-time="30" onclick="changeFloatDuration(30)">30m</button>
@@ -174,9 +177,9 @@
 
         <button id="list-btn" onclick="openHub()" class="absolute bottom-8 left-6 h-14 min-w-[56px] bg-white border-2 border-app-focus text-app-focus rounded-full flex items-center justify-center shadow-[0_8px_25px_rgba(0,0,0,0.15)] hover:scale-105 active:scale-95 transition-all duration-300 z-30 px-3 overflow-hidden">
             <i class="ph-bold ph-list-bullets text-2xl shrink-0 mx-1"></i>
+            <!-- V40.52.0: só quantas tarefas (sem o total de horas: as tarefas das Listas não têm mais duração) -->
             <div id="list-btn-stats" class="hidden flex-col items-start pr-1 shrink-0">
                 <span class="text-[11px] font-extrabold leading-none text-zinc-900" id="list-btn-count">0 itens</span>
-                <span class="text-[10px] font-bold text-app-focus leading-none mt-1" id="list-btn-time">0h</span>
             </div>
         </button>
 
@@ -383,7 +386,7 @@
                 </div>
 
                 <!-- Sub-view 2: Formulário criar/editar (igual padrão Rotinas)
-                     V40.51.0: FICHA (escolha dele em 28/11): o nome grande, a ficha com Duração, Tag, Meta e Cor (o escolhido
+                     V40.51.0: FICHA (escolha dele em 28/11): o nome grande, a ficha com Tag, Meta e Cor (o escolhido
                      na direita; Tag, Meta e Cor abrem a folha de baixo), o checklist (marcar feito aqui também, como no PC) e o
                      Salvar no pé. Arquivar e Apagar foram pro ⋯ (só ao editar). -->
                 <div data-form="tarefa" id="backlog-form-view" class="hidden flex-1 flex-col min-h-0 fx-view">
@@ -399,11 +402,8 @@
 
                         <p class="fx-sec">Detalhes</p>
                         <div class="fx-card">
-                            <!-- Duração (stepper igual rotinas — C13) -->
-                            <div class="fx-row">
-                                <i class="ph ph-timer fx-ic" aria-hidden="true"></i><span class="fx-lb">Duração</span>
-                                <span class="fx-stp"><button type="button" onclick="changeBacklogFormDuration(-15)" aria-label="Diminuir a duração"><i class="ph-bold ph-minus"></i></button><span id="bl-form-dur-label" class="fx-stv">30 min</span><button type="button" onclick="changeBacklogFormDuration(15)" aria-label="Aumentar a duração"><i class="ph-bold ph-plus"></i></button></span>
-                            </div>
+                            <!-- V40.52.0: sem Duração. A tarefa das Listas não tem tempo; ele é pedido quando ela vai pra um
+                                 horário da agenda ("Quanto tempo?"). Na sublista ela entra sem tempo nenhum. -->
                             <button type="button" onclick="blPickTag()" aria-haspopup="dialog" class="fx-row">
                                 <i class="ph ph-tag fx-ic" aria-hidden="true"></i><span class="fx-lb">Tag</span><span id="bl-form-tag-val" class="fx-val"><span class="fx-vt">Nenhuma</span></span><i class="ph-bold ph-caret-right fx-car" aria-hidden="true"></i>
                             </button>
@@ -422,6 +422,16 @@
                         <div class="fx-card">
                             <div id="bl-form-microblocks"><!-- preenchido por renderBlFormMicroblocks() --></div>
                             <button type="button" onclick="addBacklogMicroblockForm()" class="fx-row fx-add"><i class="ph-bold ph-plus fx-ic" aria-hidden="true"></i><span class="fx-lb">Adicionar item</span></button>
+                        </div>
+
+                        <!-- V40.52.0: NOTAS da tarefa (escolha dele em 29/11: "Nos dois"). Só ao editar; vincular e desvincular
+                             valem na hora (como no bloco). Vão junto quando a tarefa vira bloco e voltam com ele pra lista. -->
+                        <div id="bl-form-notes-wrap" class="hidden">
+                            <p class="fx-sec">Notas</p>
+                            <div class="fx-card">
+                                <div id="bl-form-notes"></div>
+                                <button type="button" onclick="fxNoteLink('task')" class="fx-row fx-add"><i class="ph-bold ph-link-simple fx-ic" aria-hidden="true"></i><span class="fx-lb">Vincular nota</span></button>
+                            </div>
                         </div>
                     </div>
 
@@ -1275,6 +1285,13 @@
                         <i class="ph ph-palette fx-ic" aria-hidden="true"></i><span class="fx-lb">Cor do cartão</span><span id="edit-color-val" class="fx-val"><span class="fx-vt">Nenhuma</span></span><i class="ph-bold ph-caret-right fx-car" aria-hidden="true"></i>
                     </button>
                 </div>
+                <!-- V40.52.0: NOTAS do bloco aqui também (no bloco o "Adicionar nota" some no de 30 min e embaixo do checklist).
+                     Vincular e desvincular valem na hora, como no bloco e no cartão do PC. -->
+                <p class="fx-sec">Notas</p>
+                <div class="fx-card">
+                    <div id="edit-notes"></div>
+                    <button type="button" onclick="fxNoteLink('block')" class="fx-row fx-add"><i class="ph-bold ph-link-simple fx-ic" aria-hidden="true"></i><span class="fx-lb">Vincular nota</span></button>
+                </div>
             </div>
             <div class="fx-foot">
                 <button type="button" onclick="saveEditTask()" class="fx-save">Salvar</button>
@@ -1661,6 +1678,7 @@
         <div id="fx-pick-modal" role="dialog" aria-modal="true" aria-labelledby="fx-pick-title" class="absolute inset-x-0 bottom-0 z-[60] hidden flex-col">
             <div class="fx-grab" aria-hidden="true"></div>
             <h3 id="fx-pick-title" class="fx-ph">Escolher</h3>
+            <p id="fx-pick-sub" class="fx-psub hidden"></p>
             <div id="fx-pick-list" class="fx-opts"></div>
             <button type="button" data-voltar onclick="fxPickClose()" class="sr-only">Fechar</button>
         </div>
@@ -1701,7 +1719,7 @@
         <!-- V40.5.1-fix9: badge de versão pra debug. Fica MUITO pequeno no canto inferior direito,
              permitindo verificar SEMPRE qual versão do app está rodando. Se aparecer 'fix9' mas
              user reclama de bug antigo = cache não atualizou. -->
-        <div class="absolute bottom-1 right-2 text-[8px] text-zinc-300 font-mono z-[5] pointer-events-none select-none">v40.51.2</div>
+        <div class="absolute bottom-1 right-2 text-[8px] text-zinc-300 font-mono z-[5] pointer-events-none select-none">v40.52.0</div>
 
     </div>
 

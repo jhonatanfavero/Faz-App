@@ -226,6 +226,17 @@ chaves `tb__*` são internas do aparelho (estado do sync, preferências de tela)
     O `tests/test_v40511.js` confere o +. Janelinha com formulário na Ficha (o Editar da agenda e o Cartão da sublista,
     V40.51.2): sobe de baixo com `.fx-modal` (X com `data-voltar` + título, `.fx-body`, `.fx-foot`); a folha do `fxPick`
     por cima dela vai pra z 70 com o fundo escuro em 65 e, ao fechar, o fundo volta pra onde estava (`test_v40512.js`).
+30. **Tarefa das Listas não tem duração (V40.52.0).** Nada mostra nem pede a duração da tarefa (cartão, Ficha, total
+    das listas, Assistente); a coluna `tarefas.duration` continua na nuvem (padrão 30) e no aparelho, sem uso. A duração
+    é pedida quando a tarefa vai pra um horário: no celular a mão leva `duration: null` (`handAsks()`), os lugares de
+    tocar contam com o menor tempo (`handDur()`) e o toque abre o "Quanto tempo?" (`askDur` → `handPlace`); no PC a mão
+    leva `dur: null` (`placeDur()`), e `placeHere` abre o popover `#ag-dur-pop` (`askDurPc` → `askDurPick`); o Agendar
+    pede a `#f-sched-dur` (começa vazia). Quem já leva duração (o +, rotina, Copiar, sublista de metas, o Agendar com
+    a Duração escolhida) coloca direto. Na sublista a tarefa entra sem `duration`. Notas: tarefa e bloco guardam os ids
+    em `linkedNoteIds` / `linked_note_ids` (vão e voltam juntos; apagar a nota solta dos dois; cartão de sublista não
+    tem nota, entrar nela pergunta). Checklist de formulário (celular e PC) ganha a alcinha `[data-ck-grip]` na frente:
+    arrastar muda a ordem (`fxCkDragOn` / `ckDrag`, por pointer events; o lugar segue o dedo, o item fica dentro da
+    lista). Semana do PC = os N dias do zoom a partir de `S.agAnchor` (`agWinN()`); as setas andam N.
 
 ## Publicar uma versão
 

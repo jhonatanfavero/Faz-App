@@ -189,7 +189,9 @@ const EU = 'aaaaaaaa-1111-4111-8111-111111111111', ELA = 'bbbbbbbb-2222-4222-822
 
   console.log('\nG) Versão:');
   const sw = fs.readFileSync(path.join(REPO, 'sw.js'), 'utf8');
-  ok(/const CACHE_NAME = 'timeblock-v40-53-0';/.test(sw) && /v40\.53\.0<\/div>/.test(fs.readFileSync(path.join(REPO, 'index.html'), 'utf8')) && /v40\.53\.0<\/div>/.test(fs.readFileSync(path.join(REPO, 'kanban.html'), 'utf8')) && /version: 'v40\.53\.0'/.test(fs.readFileSync(path.join(REPO, 'app.js'), 'utf8')), 'v40.53.0 no sw.js, nos dois selos e no app.js');
+  // (a partir da V40.53.1, o número é o do sw.js: a suíte da versão nova confere qual é)
+  const vNum = ((sw.match(/const CACHE_NAME = 'timeblock-v(\d+-\d+-\d+)';/) || [])[1] || '').replace(/-/g, '.'), vRe = vNum.replace(/\./g, '\\.');
+  ok(/^40\.(5[3-9]|[6-9]\d)\.\d+$/.test(vNum) && new RegExp(`v${vRe}<\\/div>`).test(fs.readFileSync(path.join(REPO, 'index.html'), 'utf8')) && new RegExp(`v${vRe}<\\/div>`).test(fs.readFileSync(path.join(REPO, 'kanban.html'), 'utf8')) && new RegExp(`version: 'v${vRe}'`).test(fs.readFileSync(path.join(REPO, 'app.js'), 'utf8')), `v${vNum} (da V40.53.0 em diante) no sw.js, nos dois selos e no app.js`);
 
   console.log(`\n==== RESULTADO: ${pass} passaram, ${fail} falharam ====`);
   process.exit(fail ? 1 : 0);

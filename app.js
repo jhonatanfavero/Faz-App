@@ -4464,7 +4464,7 @@ window.exportFazBackup = async function() {
         payload = JSON.stringify({
             signature: FAZ_BACKUP_SIGNATURE,
             app: 'Faz / TimeBlock',
-            version: 'v40.53.0',
+            version: 'v40.53.1',
             exportedAt: new Date().toISOString(),
             summary: fazDataSummary(data),
             data: data
@@ -5335,7 +5335,7 @@ document.addEventListener('focusout', function(e) {
 });
 
 // =====================================================
-// ARRASTAR O CARTÃO (V40.5.1, V40.9.1; V40.53.0: em qualquer zoom, com Arquivar e Excluir embaixo)
+// ARRASTAR O CARTÃO (V40.5.1, V40.9.1; V40.53.0: em qualquer zoom, com Arquivar e Excluir; V40.53.1: eles em cima)
 // Segurar 0,4 s: o cartão "sai" e acompanha o dedo; o espaço tracejado mostra onde ele vai cair (a lista vem da
 // posição horizontal do dedo; o lugar na lista, da vertical). Na beirada do quadro, depois de um instante, o quadro
 // anda uma lista (blEdgeStep); no topo ou no fim da lista, ela rola. Embaixo aparecem Arquivar e Excluir.
@@ -5438,24 +5438,30 @@ function blEdgeMark(side, wr) {
     el.style.left = (side < 0 ? wr.left : wr.right - 26) + 'px';
 }
 
-// Arquivar | Excluir (embaixo, só enquanto um cartão é arrastado). Também no body, na largura da tela das Listas.
+// Arquivar | Excluir, só enquanto um cartão é arrastado. V40.53.1 (pedido dele em 30/11: "deixa um pouco menor ... faz
+// aparecer na parte superior do app"): em cima, no lugar do topo das Listas (o ←, o nome e o ⋯), da altura dele; assim
+// já ficam fora da barra de status e da faixa que o iOS embaça. Também no body, na largura da tela das Listas.
 function blZonesShow(on) {
     const z = document.getElementById('bl-drop-zones');
     if (!z) return;
     z.classList.toggle('hidden', !on);
     if (!on) { blZoneMark(null); return; }
     const sh = document.getElementById('list-sheet'), r = sh ? sh.getBoundingClientRect() : null;
+    const tb = document.getElementById('list-topbar'), t = tb ? tb.getBoundingClientRect() : null;
+    z.style.bottom = '';
     if (r && r.width) {
         z.style.left = (r.left + 12) + 'px';
         z.style.width = (r.width - 24) + 'px';
-        z.style.bottom = `calc(${Math.max(0, Math.round(window.innerHeight - r.bottom)) + 16}px + var(--faz-safe-bottom))`;
     }
+    // sem o topo na tela (não acontece arrastando), fica o do CSS: logo abaixo da área segura de cima
+    z.style.top = t && t.height ? Math.round(t.top + Math.max(0, t.height - 44) / 2) + 'px' : '';
 }
+// Em cima de um dos dois (vale também acima deles, na barra de status: lá em cima não tem outra coisa pra soltar)
 function blZoneAt(x, y) {
     const z = document.getElementById('bl-drop-zones');
     if (!z || z.classList.contains('hidden')) return null;
     const r = z.getBoundingClientRect();
-    if (!r.width || y < r.top - 6 || x < r.left - 12 || x > r.right + 12) return null;
+    if (!r.width || y > r.bottom + 8 || x < r.left - 12 || x > r.right + 12) return null;
     return x < (r.left + r.right) / 2 ? 'arq' : 'exc';
 }
 function blZoneMark(zone) {
@@ -5503,6 +5509,7 @@ function backlogDragUpdateTarget(x, y) {
     const zone = blZoneAt(x, y);
     blZoneMark(zone);
     st.zone = zone;
+    if (st.ghost) st.ghost.classList.toggle('bl-ghost-zone', !!zone); // V40.53.1: em cima deles, o cartão fica apagadinho
     if (zone) { // em cima de Arquivar ou Excluir: nenhuma lista
         st.hasTarget = false;
         st.edgeY = 0;
@@ -5526,12 +5533,10 @@ function backlogDragUpdateTarget(x, y) {
     st.beforeId = ref ? ref.dataset.blCard : null;
     st.hasTarget = !samePlace;
     st.cardEl.classList.toggle('bl-src-gone', !samePlace);
-    // a lista rola pelo topo (logo abaixo do nome) e pelo fim (acima de Arquivar e Excluir)
+    // a lista rola pelo topo (logo abaixo do nome) e pelo fim dela (V40.53.1: Arquivar e Excluir foram pra cima)
     const cr = col.getBoundingClientRect(), head = col.querySelector('.zoom-col-head');
     const top = head ? head.getBoundingClientRect().bottom : cr.top;
-    const zr = document.getElementById('bl-drop-zones'), zTop = zr && !zr.classList.contains('hidden') ? zr.getBoundingClientRect().top : Infinity;
-    const bottom = Math.min(cr.bottom, zTop - 4);
-    st.edgeY = y < top + 28 ? -1 : (y > bottom - 34 ? 1 : 0);
+    st.edgeY = y < top + 28 ? -1 : (y > cr.bottom - 34 ? 1 : 0);
     if (samePlace) { st.slot.remove(); return; }
     if (ref) {
         if (st.slot.parentNode !== box || st.slot.nextElementSibling !== ref) box.insertBefore(st.slot, ref);

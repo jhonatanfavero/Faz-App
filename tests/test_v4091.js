@@ -1,5 +1,5 @@
-// V40.9.1 → V40.53.0 no app real (jsdom): arrastar o cartão entre as listas (com 1 ou 2 listas na tela), Arquivar e
-// Excluir embaixo, a beirada do quadro (anda UMA lista, só com o dedo parado lá) e o sync desse movimento.
+// V40.9.1 → V40.53.1 no app real (jsdom): arrastar o cartão entre as listas (com 1 ou 2 listas na tela), Arquivar e
+// Excluir (V40.53.1: em cima), a beirada do quadro (anda UMA lista, só com o dedo parado lá) e o sync desse movimento.
 // A geometria de verdade (toque real, rolagem, tamanhos) é conferida no Chrome (tests/navegador/toque_listas.js);
 // aqui fica a lógica, com uma geometria falsa e previsível.
 // Uso: TZ='America/Sao_Paulo' node test_v4091.js <repo> <backup.json>
@@ -12,7 +12,8 @@ const waitFor = async (fn, ms = 9000) => { const t0 = Date.now(); while (Date.no
 
 // Geometria falsa: o quadro tem 340×600 em (0,60); as listas começam em x=12, com vão de 8px: 2 na tela = 150px cada,
 // 1 na tela = 300px (a próxima aparece 20px na direita). Dentro da lista: o nome em cima (40px) e cada cartão (ou o
-// espaço tracejado) com 44px a cada 50px a partir de y=100. Arquivar | Excluir: embaixo, de y=560 a 634.
+// espaço tracejado) com 44px a cada 50px a partir de y=100. O topo das Listas (← nome ⋯) de y=8 a 52 e, no lugar dele,
+// Arquivar | Excluir (V40.53.1; eram embaixo, de y=560 a 634).
 function fakeGeometry(w) {
   const Z = { left: 0, top: 0, right: 0, bottom: 0, width: 0, height: 0 };
   const box = (left, top, width, height) => ({ left, top, width, height, right: left + width, bottom: top + height });
@@ -23,9 +24,10 @@ function fakeGeometry(w) {
   w.Element.prototype.getBoundingClientRect = function () {
     if (this.id === 'list-sheet') return box(0, 0, 340, 660);
     if (this.id === 'backlog-columns-wrapper') return box(0, 60, 340, 600);
-    if (this.id === 'bl-drop-zones') return this.classList.contains('hidden') ? Z : box(12, 560, 316, 74);
-    if (this.id === 'bl-drop-arq') return box(12, 560, 153, 74);
-    if (this.id === 'bl-drop-exc') return box(175, 560, 153, 74);
+    if (this.id === 'list-topbar') return box(0, 8, 340, 44);
+    if (this.id === 'bl-drop-zones') return this.classList.contains('hidden') ? Z : box(12, 8, 316, 44);
+    if (this.id === 'bl-drop-arq') return box(12, 8, 154, 44);
+    if (this.id === 'bl-drop-exc') return box(174, 8, 154, 44);
     const col = this.closest ? this.closest('#backlog-columns-wrapper > [data-column-id]') : null;
     if (!col) return Z;
     const left = colX(col) - (W().scrollLeft || 0);
@@ -128,12 +130,12 @@ function fakeGeometry(w) {
   const src = card(a0[1]).querySelector('.bl-cn');
   fire(src, 'touchstart', [[X(0), Y(1) + 20]]); await sleep(460);
   ok(!!doc.querySelector('body > .bl-ghost') && card(a0[1]).classList.contains('bl-src') && !doc.querySelector('.zoom-slot'), 'segurar 0,4s: o cartão "sai" e acompanha o dedo; sem mover ainda não abre espaço');
-  ok(!$('bl-drop-zones').classList.contains('hidden') && W().classList.contains('bl-drag'), 'aparecem Arquivar e Excluir embaixo (e o quadro fica sem o encaixe enquanto arrasta)');
+  ok(!$('bl-drop-zones').classList.contains('hidden') && $('bl-drop-zones').style.top === '8px' && !$('bl-drop-zones').style.bottom && W().classList.contains('bl-drag'), 'aparecem Arquivar e Excluir em cima, no lugar do topo das Listas (e o quadro fica sem o encaixe enquanto arrasta)');
   const mvEv = fire(src, 'touchmove', [[X(1), Y(2) + 5]]);
   const slot = doc.querySelector('.zoom-slot');
   ok(mvEv.defaultPrevented && !!slot && slot.parentNode === boxOf(cols[1]) && slot.nextElementSibling === card(b0[2]) && card(a0[1]).classList.contains('bl-src-gone'), 'levar pra outra lista abre o espaço antes do cartão sob o dedo; o original some da lista de origem');
   ok(doc.querySelector('.bl-ghost').style.left !== '' && !doc.querySelector('.bl-ghost').hasAttribute('data-bl-card') && !doc.querySelector('.bl-ghost [onclick]') && doc.querySelector('.bl-ghost').classList.contains('bl-ghost-two'), 'o cartão flutuante é só visual (não é clicável nem conta como cartão; letra das 2 listas)');
-  fire(src, 'touchmove', [[X(1), 548]]); // (acima de Arquivar e Excluir, que começam em 560)
+  fire(src, 'touchmove', [[X(1), 548]]); // (abaixo do último cartão)
   ok(doc.querySelector('.zoom-slot').parentNode === boxOf(cols[1]) && boxOf(cols[1]).lastElementChild === doc.querySelector('.zoom-slot'), 'abaixo do último cartão: espaço no fim da lista');
   fire(src, 'touchmove', [[X(0), Y(1) + 20]]);
   ok(!doc.querySelector('.zoom-slot') && !card(a0[1]).classList.contains('bl-src-gone'), 'voltar pro lugar de origem fecha o espaço e o cartão reaparece');
@@ -169,20 +171,20 @@ function fakeGeometry(w) {
   ok(w.eval('_dragState === null') && !doc.querySelector('.bl-ghost'), 'segurar a mãozinha não arrasta (ela só agenda)');
   fire(hand, 'touchend', []);
 
-  console.log('\nD) Arquivar e Excluir (embaixo):');
+  console.log('\nD) Arquivar e Excluir (V40.53.1: em cima):');
   const a2 = idsOf(cols[0]), nArq = w.eval('archiveDb.length');
   let s4 = card(a2[0]).querySelector('.bl-cn');
   fire(s4, 'touchstart', [[X(0), Y(0) + 20]]); await sleep(460);
-  fire(s4, 'touchmove', [[60, 600]]);
+  fire(s4, 'touchmove', [[60, 30]]);
   ok($('bl-drop-arq').classList.contains('over') && !$('bl-drop-exc').classList.contains('over') && !doc.querySelector('.zoom-slot') && card(a2[0]).classList.contains('bl-src-gone'), 'em cima de Arquivar: ele acende e nenhuma lista recebe');
-  fire(s4, 'touchmove', [[280, 590]]);
+  fire(s4, 'touchmove', [[280, 20]]);
   ok($('bl-drop-exc').classList.contains('over') && !$('bl-drop-arq').classList.contains('over'), 'em cima de Excluir: só ele acende');
-  fire(s4, 'touchmove', [[60, 600]]);
+  fire(s4, 'touchmove', [[60, 30]]);
   fire(s4, 'touchend', []); await sleep(40);
   ok(!idsOf(cols[0]).includes(a2[0]) && w.eval('archiveDb.length') === nArq + 1 && w.eval(`archiveDb[0].item.id === '${a2[0]}'`) && $('bl-drop-zones').classList.contains('hidden'), 'soltou em Arquivar: a tarefa foi pros Arquivados e os campos somem');
   s4 = card(a2[1]).querySelector('.bl-cn');
   fire(s4, 'touchstart', [[X(0), Y(0) + 20]]); await sleep(460);
-  fire(s4, 'touchmove', [[280, 600]]);
+  fire(s4, 'touchmove', [[280, 30]]);
   fire(s4, 'touchend', []); await sleep(40);
   ok(!w.eval(`backlogDb.some(x => x.id === '${a2[1]}')`) && w.eval('archiveDb.length') === nArq + 1, 'soltou em Excluir: apagada na hora (não vai pros Arquivados)');
   await sleep(20);
@@ -191,7 +193,7 @@ function fakeGeometry(w) {
   ok(idsOf(cols[0]).includes(a2[1]), 'Desfazer traz de volta');
   s4 = card(a2[2]).querySelector('.bl-cn');
   fire(s4, 'touchstart', [[X(0), Y(0) + 20]]); await sleep(460);
-  fire(s4, 'touchmove', [[280, 600]]);
+  fire(s4, 'touchmove', [[280, 30]]);
   fire(s4, 'touchmove', [[X(1), Y(1)]]);
   ok(!$('bl-drop-exc').classList.contains('over') && !!doc.querySelector('.zoom-slot'), 'saiu de cima de Excluir pra uma lista: apaga o destaque e o espaço volta');
   fire(s4, 'touchcancel', []); await sleep(30);

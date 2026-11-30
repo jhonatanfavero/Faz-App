@@ -47,7 +47,9 @@ const { abrir } = require('./apoio');
   ok(!(await formOpen()), 'soltar o arrasto não abre o cartão');
   const p0 = await rect(`[data-bl-card="${a1[1]}"] .bl-cn`);
   await press(p0);
-  ok(await m.evaluate(() => !document.getElementById('bl-drop-zones').classList.contains('hidden') && !!document.querySelector('body > .bl-ghost')), 'segurando: o cartão sai e aparecem Arquivar e Excluir embaixo');
+  // V40.53.1: em cima, no lugar do topo das Listas (← nome ⋯), da altura dele (eram 74 px, embaixo)
+  const zs = await m.evaluate(() => { const z = document.getElementById('bl-drop-zones'), r = z.getBoundingClientRect(), t = document.getElementById('list-topbar').getBoundingClientRect(), w = document.getElementById('backlog-columns-wrapper').getBoundingClientRect(), a = document.getElementById('bl-drop-arq').getBoundingClientRect(), x = document.getElementById('bl-drop-exc').getBoundingClientRect(); return { vis: !z.classList.contains('hidden'), ghost: !!document.querySelector('body > .bl-ghost'), noTopo: Math.abs(r.top - t.top) <= 1 && r.bottom <= w.top + 1, h: Math.round(a.height), lado: Math.abs(a.top - x.top) < 1 && a.right < x.left && a.left >= 0 && x.right <= innerWidth, zAcima: Number(getComputedStyle(z).zIndex) > Number(getComputedStyle(document.querySelector('body > .bl-ghost')).zIndex) }; });
+  ok(zs.vis && zs.ghost && zs.noTopo && zs.h === 44 && zs.lado && zs.zAcima, `segurando: o cartão sai e aparecem Arquivar e Excluir em cima, lado a lado, no lugar do topo (← nome ⋯), com ${zs.h} px de altura e por cima do cartão`);
   await drop();
   ok(!(await formOpen()) && JSON.stringify(await colIdsOf(cols[0])) === JSON.stringify(a1), 'segurar e soltar sem mover: nada muda');
   await m.evaluate((c) => { document.querySelector(`[data-column-id="${c}"]`).scrollTop = 600; }, cols[0]); await m.waitForTimeout(150);
@@ -104,12 +106,12 @@ const { abrir } = require('./apoio');
   const g0 = await colIdsOf(cols[0]);
   const gp = await rect(`[data-bl-card="${g0[0]}"]`);
   await press(gp);
-  const zr = await rect('#bl-drop-zones');
-  await glide(gp, { x: tgtR.x, y: zr.top - 20 }); await m.waitForTimeout(1300);
+  const lr = await rect(`[data-column-id="${cols[1]}"]`); // V40.53.1: o fim da própria lista (Arquivar e Excluir foram pra cima)
+  await glide(gp, { x: tgtR.x, y: lr.bottom - 16 }); await m.waitForTimeout(1300);
   const endInfo = await m.evaluate((c) => { const s = document.querySelector('.zoom-slot'); const box = document.querySelector(`[data-column-id="${c}"] .bl-cards`); return { last: !!s && s.parentNode === box && box.lastElementChild === s }; }, cols[1]);
   await drop();
   const c1d = await colIdsOf(cols[1]);
-  ok(endInfo.last && c1d[c1d.length - 1] === g0[0], 'segurar no fim da lista (acima de Arquivar e Excluir) rola a lista e o cartão entra por último');
+  ok(endInfo.last && c1d[c1d.length - 1] === g0[0], 'segurar no fim da lista (embaixo) rola a lista e o cartão entra por último');
   // toque cancelado pelo sistema → nada muda
   const snap = JSON.stringify(await m.evaluate(() => backlogDb.map((x) => x.id + ':' + (x.columnId || 'col_geral'))));
   const g1b = await colIdsOf(cols[0]);
@@ -167,6 +169,7 @@ const { abrir } = require('./apoio');
   let za = await rect('#bl-drop-arq');
   await glide(dp, { x: za.x, y: za.y });
   ok(await m.evaluate(() => document.getElementById('bl-drop-arq').classList.contains('over') && !document.querySelector('.zoom-slot')), 'em cima de Arquivar: ele acende');
+  ok(await m.evaluate(() => { const g = document.querySelector('body > .bl-ghost'); return !!g && g.classList.contains('bl-ghost-zone') && getComputedStyle(g).opacity === '0.5'; }), 'e o cartão fica apagadinho por baixo dele (V40.53.1)');
   await foto(m, 'z_arquivar.png');
   await drop();
   ok(!(await colIdsOf(cols[0])).includes(d0[0]) && await m.evaluate((id) => archiveDb.some((a) => a.item && a.item.id === id), d0[0]), 'soltou: arquivado');

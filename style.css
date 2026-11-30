@@ -984,14 +984,17 @@ button.fx-row:active { background: #f7f7f9; }
 .bl-col-ghost { position: fixed !important; z-index: 90; pointer-events: none !important; margin: 0 !important; padding: 0 !important; display: block !important; transform: rotate(1.5deg); }
 .bl-col-ghost > .bl-col { width: 100% !important; overflow: hidden !important; box-shadow: 0 14px 30px rgba(0, 0, 0, .22); outline: 2px solid var(--theme-color, #4f46e5); }
 /* Arquivar | Excluir (embaixo, segurando um cartão) e a faixa da beirada (o quadro vai andar pra lá) */
-#bl-drop-zones:not(.hidden) { position: fixed; z-index: 88; display: grid; grid-template-columns: 1fr 1fr; gap: 10px; pointer-events: none; }
-.bl-dz { height: 74px; border-radius: 18px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px; font-size: 14px; font-weight: 800; box-shadow: 0 8px 22px rgba(0, 0, 0, .16); transition: background-color .12s, color .12s, transform .12s; }
-.bl-dz i { font-size: 24px; }
+/* V40.53.1: em cima (no lugar do topo das Listas, da altura dele: o JS põe o top) e menores (eram 74 px, ícone em cima
+   do nome); por cima do cartão arrastado (z 90), pra ver qual acendeu. O top daqui só vale sem o topo na tela. */
+#bl-drop-zones:not(.hidden) { position: fixed; z-index: 91; top: calc(max(env(safe-area-inset-top), 12px) + var(--faz-top-clear, 0px)); display: grid; grid-template-columns: 1fr 1fr; gap: 8px; pointer-events: none; }
+.bl-dz { height: 44px; border-radius: 14px; display: flex; align-items: center; justify-content: center; gap: 6px; font-size: 13px; font-weight: 800; box-shadow: 0 6px 16px rgba(0, 0, 0, .14); transition: background-color .12s, color .12s, transform .12s; }
+.bl-dz i { font-size: 18px; }
 .bl-dz-arq { background: #fff; border: 2px dashed #a1a1aa; color: #3f3f46; }
 .bl-dz-exc { background: #fef2f2; border: 2px dashed #f87171; color: #dc2626; }
 .bl-dz.over { transform: scale(1.04); border-style: solid; color: #fff; }
 .bl-dz-arq.over { background: #3f3f46; border-color: #3f3f46; }
 .bl-dz-exc.over { background: #dc2626; border-color: #dc2626; }
+.bl-ghost.bl-ghost-zone { opacity: .5; transform: rotate(2.5deg) scale(.9) !important; }
 #bl-edge:not(.hidden) { position: fixed; z-index: 87; width: 26px; display: flex; align-items: center; justify-content: center; pointer-events: none; font-size: 16px; color: var(--theme-color, #4f46e5); border-radius: 13px 0 0 13px; background: linear-gradient(90deg, rgba(var(--theme-rgb, 79, 70, 229), 0), rgba(var(--theme-rgb, 79, 70, 229), .28)); }
 #bl-edge.left { border-radius: 0 13px 13px 0; background: linear-gradient(270deg, rgba(var(--theme-rgb, 79, 70, 229), 0), rgba(var(--theme-rgb, 79, 70, 229), .28)); }
 #bl-edge.left i { transform: rotate(180deg); }

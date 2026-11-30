@@ -195,6 +195,9 @@ const IPHONES = [
     const QD_UNDO = "backlogColumnsDb = backlogColumnsDb.filter((c) => c.id !== 'sh_aaaaaaaa_col_x'); backlogDb = backlogDb.filter((t) => t.columnId !== 'sh_aaaaaaaa_col_x'); activeColumnId = 'col_geral'; if (window.__qdReal) window.fazQuadros = window.__qdReal;"
     // V40.50.0: o calendário abre logo abaixo da data (não cobre o que foi tocado)
     const CAL_ABAIXO = "(() => { const a = document.getElementById('header-date').getBoundingClientRect(), b = document.getElementById('ag-cal-modal').getBoundingClientRect(); return b.top >= a.bottom && b.top - a.bottom < 24 ? '' : 'o calendário não abre logo abaixo da data (' + Math.round(b.top) + ' x ' + Math.round(a.bottom) + ')'; })()";
+    // V40.53.1: Arquivar e Excluir (sem toque: pointer-events none, a conferência geral não olha) no lugar do topo das Listas,
+    // abaixo da barra de status e, no iPhone, da faixa que o iOS 26 embaça (38 px), inteiros na largura da tela
+    const ZONAS_EM_CIMA = "(() => { const z = document.getElementById('bl-drop-zones').getBoundingClientRect(), t = document.getElementById('list-topbar').getBoundingClientRect(), s = document.getElementById('__ios_status'); const sb = s && getComputedStyle(s).display !== 'none' ? s.getBoundingClientRect().bottom : 0; if (sb && z.top < sb + 38 - 0.5) return 'Arquivar e Excluir na faixa que o iOS 26 embaça'; if (Math.abs(z.top - t.top) > 1.5 || z.height < 40 || z.height > 48) return 'Arquivar e Excluir fora do topo das Listas'; if (z.left < 0 || z.right > innerWidth + 0.5) return 'Arquivar e Excluir cortados'; return ''; })()";
     const TELAS = [
         ['Agenda', "closeAllSheets(); activeDateObj = new Date(2026, 10, 16); renderTimeline(); document.getElementById('timeline-scroll').scrollTop = 0;", null], // V40.38.0: do começo do dia (os blocos rolados ficam por baixo do cabeçalho, de propósito)
         ['Agenda (cabeçalho recolhido)', 'toggleHeader();', null, { depois: 'toggleHeader();' }],
@@ -215,6 +218,8 @@ const IPHONES = [
         ['Lista: Listas', "switchListTab('backlog');", '#list-sheet'],
         ['Lista: Listas (fim)', '', '#list-sheet', { fim: true }],
         // V40.53.0: o quadro no jeito do Trello: o ⋯ do quadro, 2 listas na tela, o Adicionar cartão aberto e a lista dos quadros
+        // V40.53.1: segurando um cartão, Arquivar e Excluir em cima, no lugar do topo das Listas (fora da barra de status e da faixa embaçada)
+        ['Lista: segurando um cartão (Arquivar | Excluir)', 'blZonesShow(true);', '#list-sheet', { confere: ZONAS_EM_CIMA, depois: 'blZonesShow(false);' }],
         ['Lista: o ⋯ do quadro', 'openBoardMenu();', '#fx-pick-modal', { depois: 'fxPickClose();' }],
         ['Lista: 2 listas na tela', 'setBacklogZoom(2);', '#list-sheet', { fim: true, depois: 'setBacklogZoom(1);' }],
         ['Lista: Adicionar cartão', 'blAddOpen(activeColumnId);', '#list-sheet', { fim: true, depois: 'blAddClose();' }],

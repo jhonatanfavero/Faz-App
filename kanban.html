@@ -156,7 +156,7 @@
     /* V40.15.0: 3 pontinhos (Arquivar / Apagar) também nos blocos da Semana, e campo de arquivar que aparece ao arrastar */
     .ag-card .ag-more { opacity: 0; }
     .ag-card:hover .ag-more, .ag-card:focus-within .ag-more, .ag-more:focus { opacity: 1; }
-    /* V40.53.0: Arquivar e Excluir lado a lado (como no celular, onde ficam embaixo; aqui continuam no topo) */
+    /* V40.53.0: Arquivar e Excluir lado a lado, no topo (como no celular desde a V40.53.1) */
     #drop-archive, #drop-delete { position: fixed; top: 4px; z-index: 30; height: 48px; width: min(250px, 29vw); align-items: center; justify-content: center; gap: 10px; border-radius: 12px; border: 2px dashed; font-size: 13.5px; font-weight: 600; box-shadow: 0 6px 18px rgba(0,0,0,.14); }
     #drop-archive { left: calc(50% - min(250px, 29vw) - 6px); background: #fff; border-color: #a1a1aa; color: #52525b; }
     #drop-delete { left: calc(50% + 6px); background: #fef2f2; border-color: #f87171; color: #dc2626; }
@@ -550,7 +550,7 @@
     </div>
     <div id="ls-info" class="hidden shrink-0 flex-wrap items-center gap-1.5 px-4 sm:px-5 pt-2 text-[12px] text-zinc-500 empty:!hidden" aria-live="polite"></div>
     <!-- V40.15.0: campo de arquivar. Fica por cima do cabeçalho só enquanto um cartão (ou bloco da Semana) é arrastado.
-         V40.53.0: + Excluir do lado (o celular ganhou os dois, embaixo; pedido dele em 29/11). Excluir apaga na hora (Ctrl+Z desfaz). -->
+         V40.53.0: + Excluir do lado (o celular ganhou os dois; pedido dele em 29/11). Excluir apaga na hora (Ctrl+Z desfaz). -->
     <div id="drop-archive" class="hidden" aria-hidden="true"><i class="ph ph-archive text-xl"></i><span>Arquivar</span></div>
     <div id="drop-delete" class="hidden" aria-hidden="true"><i class="ph ph-trash text-xl"></i><span>Excluir</span></div>
     <main id="board" class="relative flex-1 min-h-0 overflow-x-auto overflow-y-hidden thin-scroll">
@@ -1349,7 +1349,7 @@
 </div>
 <div id="cal-pop" class="hidden fixed z-[80] w-64 bg-white border border-zinc-200 rounded-xl shadow-xl p-3" role="dialog" aria-label="Escolher o dia"></div>
 <!-- Selo de versão: o mesmo número do app do celular -->
-<div id="pc-version" class="fixed bottom-1 right-2 z-[5] text-[10px] text-zinc-400 font-mono pointer-events-none select-none">v40.53.0</div>
+<div id="pc-version" class="fixed bottom-1 right-2 z-[5] text-[10px] text-zinc-400 font-mono pointer-events-none select-none">v40.53.1</div>
 <!-- V40.25.0: aviso com Desfazer (embaixo à esquerda) depois de apagar, arquivar, mudar de lista ou mexer em várias coisas.
      z 45: fica atrás das janelas (z 50+). Some sozinho. -->
 <div id="undo-pill" class="hidden fixed bottom-5 left-5 z-[45] items-center gap-1.5 bg-zinc-900 text-white text-[13px] font-medium pl-4 pr-1.5 py-1.5 rounded-xl shadow-lg max-w-[min(520px,calc(100vw-40px))]" role="status" aria-live="polite">

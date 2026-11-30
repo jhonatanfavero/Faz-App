@@ -509,11 +509,11 @@
             <span id="sync-pill" class="inline-flex shrink-0 whitespace-nowrap items-center gap-1.5 text-xs font-medium text-zinc-600 px-2.5 py-1 rounded-full bg-zinc-100" title="Conectando · mudanças do celular aparecem aqui sozinhas" aria-label="Conectando">
                 <span id="sync-dot" class="w-2 h-2 rounded-full bg-amber-400"></span><span id="sync-label" class="hidden xl:inline">Conectando</span>
             </span>
-            <!-- V40.18.0: zoom das Listas e da Semana (cada uma lembra o seu) -->
+            <!-- V40.18.0: zoom das Listas e da Semana (cada uma lembra o seu). V40.53.4: atalhos Ctrl +, Ctrl − e Ctrl 0 -->
             <div id="zoom-ctl" class="hidden items-center h-9 rounded-lg border border-zinc-200 bg-white" role="group" aria-label="Zoom">
-                <button id="zoom-out" class="w-8 h-full rounded-l-lg flex items-center justify-center text-zinc-600 hover:bg-zinc-100 disabled:opacity-40 disabled:hover:bg-transparent" title="Mostrar mais" aria-label="Mostrar mais colunas (mais estreitas)"><i class="ph-bold ph-minus"></i></button>
-                <button id="zoom-reset" class="h-full px-2 min-w-[64px] text-[12px] font-semibold text-zinc-700 tabular-nums whitespace-nowrap hover:bg-zinc-100" title="Voltar ao normal" aria-label="Quantas colunas por tela (clique pra voltar ao normal)">4 listas</button>
-                <button id="zoom-in" class="w-8 h-full rounded-r-lg flex items-center justify-center text-zinc-600 hover:bg-zinc-100 disabled:opacity-40 disabled:hover:bg-transparent" title="Mostrar menos, mais largas" aria-label="Mostrar menos colunas (mais largas)"><i class="ph-bold ph-plus"></i></button>
+                <button id="zoom-out" class="w-8 h-full rounded-l-lg flex items-center justify-center text-zinc-600 hover:bg-zinc-100 disabled:opacity-40 disabled:hover:bg-transparent" title="Mostrar mais. Atalho: Ctrl −" aria-label="Mostrar mais colunas (mais estreitas)"><i class="ph-bold ph-minus"></i></button>
+                <button id="zoom-reset" class="h-full px-2 min-w-[64px] text-[12px] font-semibold text-zinc-700 tabular-nums whitespace-nowrap hover:bg-zinc-100" title="Voltar ao normal. Atalho: Ctrl 0" aria-label="Quantas colunas por tela (clique pra voltar ao normal)">4 listas</button>
+                <button id="zoom-in" class="w-8 h-full rounded-r-lg flex items-center justify-center text-zinc-600 hover:bg-zinc-100 disabled:opacity-40 disabled:hover:bg-transparent" title="Mostrar menos, mais largas. Atalho: Ctrl +" aria-label="Mostrar menos colunas (mais largas)"><i class="ph-bold ph-plus"></i></button>
             </div>
             <!-- V40.25.0: desfazer / refazer (Ctrl+Z / Ctrl+Y). O título mostra o que vai ser desfeito. -->
             <div class="flex shrink-0 items-center" role="group" aria-label="Desfazer e refazer">
@@ -1349,7 +1349,7 @@
 </div>
 <div id="cal-pop" class="hidden fixed z-[80] w-64 bg-white border border-zinc-200 rounded-xl shadow-xl p-3" role="dialog" aria-label="Escolher o dia"></div>
 <!-- Selo de versão: o mesmo número do app do celular -->
-<div id="pc-version" class="fixed bottom-1 right-2 z-[5] text-[10px] text-zinc-400 font-mono pointer-events-none select-none">v40.53.3</div>
+<div id="pc-version" class="fixed bottom-1 right-2 z-[5] text-[10px] text-zinc-400 font-mono pointer-events-none select-none">v40.53.4</div>
 <!-- V40.25.0: aviso com Desfazer (embaixo à esquerda) depois de apagar, arquivar, mudar de lista ou mexer em várias coisas.
      z 45: fica atrás das janelas (z 50+). Some sozinho. -->
 <div id="undo-pill" class="hidden fixed bottom-5 left-5 z-[45] items-center gap-1.5 bg-zinc-900 text-white text-[13px] font-medium pl-4 pr-1.5 py-1.5 rounded-xl shadow-lg max-w-[min(520px,calc(100vw-40px))]" role="status" aria-live="polite">
@@ -5622,9 +5622,9 @@
         if (!area) return;
         var n = zoomN(area), w = ZOOM[area].word;
         $('zoom-reset').textContent = n + ' ' + (n === 1 ? w[0] : w[1]);
-        $('zoom-reset').title = 'Quantas ' + w[1] + ' cabem na tela. Clique pra voltar ao normal (' + zoomDefault(area) + ').';
-        $('zoom-out').title = 'Mostrar mais ' + w[1] + ' (mais estreitas)';
-        $('zoom-in').title = 'Mostrar menos ' + w[1] + ', mais largas';
+        $('zoom-reset').title = 'Quantas ' + w[1] + ' cabem na tela. Clique pra voltar ao normal (' + zoomDefault(area) + '). Atalho: Ctrl 0';
+        $('zoom-out').title = 'Mostrar mais ' + w[1] + ' (mais estreitas). Atalho: Ctrl −'; // V40.53.4: os atalhos
+        $('zoom-in').title = 'Mostrar menos ' + w[1] + ', mais largas. Atalho: Ctrl +';
         $('zoom-out').disabled = n >= zoomFit(area);
         $('zoom-in').disabled = n <= ZOOM_MIN;
     }
@@ -6510,6 +6510,14 @@
     }
     function shMissing(e) { return /42P01|PGRST205|Could not find the table|relation .* does not exist/i.test(String((e && (e.code + ' ' + e.message)) || '')); }
     function shLoadSoon(ms) { clearTimeout(SH.t); SH.t = setTimeout(shLoad, ms == null ? 300 : ms); }
+    // V40.53.4: espera a leitura que já estava no meio (ela pode ter começado antes do quadro novo existir) e lê de novo.
+    // Antes, o "Novo quadro" chamava o shLoad no meio de outra leitura: ele voltava na hora, sem o quadro novo, e a aba
+    // ficava no Pessoal (o qbRender esquece o quadro que não acha). Achado pelo teste dos quadros, que falhava de vez em quando.
+    // (O celular já fazia assim: o shRefresh do sync.js espera a sincronização que está rodando.)
+    async function shLoadFresh() {
+        for (var i = 0; SH.loading && i < 200; i++) await new Promise(function (r) { setTimeout(r, 50); }); // no máximo 10 s
+        await shLoad();
+    }
     // Lê os quadros (com quem está neles e as listas postas neles) e as tarefas das listas dos outros.
     async function shLoad() {
         if (!S.uid || SH.off || !S.sb) return;
@@ -6738,7 +6746,7 @@
         try {
             var r = await S.sb.rpc('faz_quadro_criar', { p_nome: nome });
             if (r.error) return toast(/faz_limite_quadros/.test(String(r.error.message)) ? 'Você chegou no limite de 20 quadros.' : 'Não consegui criar o quadro agora. Tente de novo.');
-            await shLoad();
+            await shLoadFresh(); // V40.53.4: com o quadro novo na lista (era o shLoad, que voltava na hora se já estivesse lendo)
             qbSet(C.uuidRef(r.data) || '');
             toast('Quadro "' + nome + '" criado');
         } catch (e) { fail(e); }
@@ -7616,6 +7624,25 @@
         $('zoom-out').addEventListener('click', function () { setZoom(-1); });
         $('zoom-in').addEventListener('click', function () { setZoom(1); });
         $('zoom-reset').addEventListener('click', function () { setZoom(0); });
+        // V40.53.4 (pedido dele em 30/11, 14h50: "um atalho de ctrl + (+) e ctrl + (-) pra aproximar e diminuir o zoom"):
+        // nas Listas e na Semana (onde aparece o "− 4 listas +"), Ctrl + faz o mesmo que o + (menos colunas, mais largas),
+        // Ctrl − o mesmo que o − (mais colunas) e Ctrl 0 volta ao normal. No Mac, Cmd. Vale o + e o − do teclado numérico.
+        // Ali a página não aumenta junto (como já era com Ctrl + rodinha); nas outras abas e no Dia, continua o zoom do
+        // navegador. Com janela, menu ou calendário aberto, ou no meio de um arraste, não mexe em nada.
+        function zoomKey(e) { // +1, -1, 0 ou null (não é atalho de zoom)
+            if (e.code === 'NumpadAdd' || e.key === '+' || e.key === '=') return 1; // "=" é a mesma tecla do "+", sem o Shift
+            if (e.code === 'NumpadSubtract' || e.key === '-' || e.key === '_') return -1;
+            if (!e.shiftKey && (e.key === '0' || e.code === 'Digit0' || e.code === 'Numpad0')) return 0;
+            return null;
+        }
+        document.addEventListener('keydown', function (e) {
+            if (!(e.ctrlKey || e.metaKey) || e.altKey || e.defaultPrevented) return; // Alt: o AltGr do Windows chega como Ctrl+Alt
+            var step = zoomKey(e);
+            if (step === null || !S.uid || $('view-board').classList.contains('hidden') || !zoomArea()) return;
+            e.preventDefault(); // a página não aumenta junto
+            if (anyLayerOpen() || S.dragId || S.colDrag || S.agDrag || DG || CG || WZ) return;
+            setZoom(step);
+        });
         $('board').addEventListener('wheel', zoomWheel, { passive: false });
         var zoomResizeT = null; // V40.20.0: as colunas preenchem a largura: mudou o tamanho da janela, recalcula
         window.addEventListener('resize', function () {

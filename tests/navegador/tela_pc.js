@@ -297,6 +297,15 @@ const hhmm = (m) => String(Math.floor(m / 60)).padStart(2, '0') + ':' + String(m
   await p.mouse.move(bb.x + bb.width / 2, bb.y + bb.height / 2);
   await p.keyboard.down('Control'); await p.mouse.wheel(0, 100); await p.keyboard.up('Control'); await p.waitForTimeout(200);
   ok((await medeListas()).z === '4 listas' && (await p.evaluate(() => window.visualViewport.scale)) === 1, 'Ctrl + rodinha mostra mais listas, sem dar zoom na página');
+  // V40.53.4: os atalhos Ctrl +, Ctrl − e Ctrl 0, com as teclas de verdade do Chrome
+  await p.evaluate(() => { if (document.activeElement) document.activeElement.blur(); });
+  const pag0 = await p.evaluate(() => [window.devicePixelRatio, window.innerWidth].join('x'));
+  const zk = async (k) => { await p.keyboard.press(k); await p.waitForTimeout(150); return (await medeListas()).z; };
+  const zMais = [await zk('Control+Equal'), await zk('Control+Shift+Equal'), await zk('Control+0'), await zk('Control+NumpadAdd')];
+  ok(zMais.join(', ') === '3 listas, 2 listas, 4 listas, 3 listas', 'V40.53.4: Ctrl + (com e sem Shift, e o do teclado numérico) mostra menos listas e Ctrl 0 volta ao normal (' + zMais.join(', ') + ')');
+  const zMenos = [await zk('Control+Minus'), await zk('Control+NumpadSubtract'), await zk('Control+0')];
+  const pag1 = await p.evaluate(() => [window.devicePixelRatio, window.innerWidth].join('x'));
+  ok(zMenos.join(', ') === '4 listas, 5 listas, 4 listas' && pag1 === pag0, 'Ctrl − (e o do teclado numérico) mostra mais; a página não mudou de tamanho (' + zMenos.join(', ') + ')');
   await p.locator('#zoom-out').click(); await p.locator('#zoom-out').click(); await p.waitForTimeout(150);
   const L6 = await medeListas();
   const nListas = await p.evaluate(() => document.querySelectorAll('section.col').length);
@@ -316,6 +325,11 @@ const hhmm = (m) => String(Math.floor(m / 60)).padStart(2, '0') + ':' + String(m
   ok(S4.z === '4 dias' && S4.inteiros === 4 && S4.w > 300, `+ 3 vezes: "4 dias" de ${S4.w} px por tela`);
   await foto(p, 'pc-semana-4-dias.png');
   await p.evaluate(() => { if (document.activeElement) document.activeElement.blur(); });
+  await p.keyboard.press('Control+Minus'); await p.waitForTimeout(250);
+  const sk5 = await medeSemana();
+  await p.keyboard.press('Control+Equal'); await p.waitForTimeout(250);
+  const sk4 = await medeSemana();
+  ok(sk5.z === '5 dias' && sk5.inteiros === 5 && sk4.z === '4 dias' && sk4.inteiros === 4 && sk4.rotulo === S4.rotulo, `V40.53.4: na Semana, Ctrl − mostra 5 dias e Ctrl + volta pra 4, do mesmo dia (${sk4.rotulo})`);
   // V40.52.0: a Semana são os 4 dias da janela (sem rolar pro lado); V40.53.2: a seta → anda UM dia (eram os 4)
   await p.keyboard.press('ArrowRight'); await p.waitForTimeout(500);
   const sr1 = await medeSemana();

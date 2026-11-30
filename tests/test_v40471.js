@@ -134,7 +134,7 @@ const T = (el) => (el ? el.textContent.replace(/\s+/g, ' ').trim() : '');
   const click = (e) => e.dispatchEvent(new pw.MouseEvent('click', { bubbles: true, cancelable: true }));
   await waitFor(() => pd.querySelectorAll('section.col').length >= 3);
   click(P$('tab-agenda')); await sleep(60);
-  click(pd.querySelector('.ag-view[data-view="week"]')); click(P$('ag-today')); click(P$('ag-next')); click(P$('ag-next')); await sleep(60);
+  click(pd.querySelector('.ag-view[data-view="week"]')); click(P$('ag-today')); for (let i = 0; i < 14; i++) click(P$('ag-next')); // (V40.53.2: um dia por clique) await sleep(60);
   click(pd.querySelector(`#ag-cols .ag-day-btn[data-day="${DAY}"]`)); await sleep(80);
   const pb = (id) => [...pd.querySelectorAll('#ag-timeline [data-block]')].find((e) => e.dataset.block === id);
   const pc = (id, c) => !!pb(id) && pb(id).classList.contains(c);

@@ -316,13 +316,17 @@ const hhmm = (m) => String(Math.floor(m / 60)).padStart(2, '0') + ':' + String(m
   ok(S4.z === '4 dias' && S4.inteiros === 4 && S4.w > 300, `+ 3 vezes: "4 dias" de ${S4.w} px por tela`);
   await foto(p, 'pc-semana-4-dias.png');
   await p.evaluate(() => { if (document.activeElement) document.activeElement.blur(); });
-  // V40.52.0: a Semana são os 4 dias da janela (sem rolar pro lado); a seta → anda os 4
+  // V40.52.0: a Semana são os 4 dias da janela (sem rolar pro lado); V40.53.2: a seta → anda UM dia (eram os 4)
   await p.keyboard.press('ArrowRight'); await p.waitForTimeout(500);
   const sr1 = await medeSemana();
-  ok(S4.rotulo === '16 a 19 de nov' && sr1.rotulo === '20 a 23 de nov' && sr1.rol <= 2 && sr1.max <= 2 && sr1.inteiros === 4, `→ anda os 4 dias da tela (${S4.rotulo} → ${sr1.rotulo}), sem rolar pro lado`);
+  ok(S4.rotulo === '16 a 19 de nov' && sr1.rotulo === '17 a 20 de nov' && sr1.rol <= 2 && sr1.max <= 2 && sr1.inteiros === 4, `→ anda um dia (${S4.rotulo} → ${sr1.rotulo}), sem rolar pro lado`);
+  await p.locator('#ag-next').click(); await p.waitForTimeout(300);
+  const sr2 = await medeSemana();
+  ok(sr2.rotulo === '18 a 21 de nov' && sr2.inteiros === 4, 'o > da tela também anda um dia (' + sr2.rotulo + ')');
+  await p.locator('#ag-prev').click(); await p.waitForTimeout(300);
   await p.keyboard.press('ArrowLeft'); await p.waitForTimeout(400);
   const sl = await medeSemana();
-  ok(sl.rotulo === S4.rotulo, '← volta os 4 (' + sl.rotulo + ')');
+  ok(sl.rotulo === S4.rotulo, '< e ← voltam um dia cada (' + sl.rotulo + ')');
   await p.locator('#ag-today').click(); await p.waitForTimeout(150);
   await p.evaluate(() => { document.getElementById('ag-week').scrollLeft = 0; });
   dia = await blocos('2026-11-17');
@@ -990,7 +994,7 @@ const hhmm = (m) => String(Math.floor(m / 60)).padStart(2, '0') + ':' + String(m
     n.insert('blocos', uid, Object.assign({}, base, { id: 'f_dzb', start_min: 660, duration: 15, title: 'Bloco solto' }));
     n.insert('blocos', uid, Object.assign({}, base, { id: 'f_dz2', start_min: 690, duration: 60, title: 'Tarde', cards: [{ id: 'cd_z9', title: 'Revisar orçamento', done: false, microblocks: [] }] }));
   }, [UID, DZ]);
-  await p.evaluate(() => { document.querySelector('.ag-view[data-view="week"]').click(); document.getElementById('ag-today').click(); for (let i = 0; i < 3; i++) document.getElementById('ag-next').click(); }); await p.waitForTimeout(300);
+  await p.evaluate(() => { document.querySelector('.ag-view[data-view="week"]').click(); document.getElementById('ag-today').click(); for (let i = 0; i < 21; i++) document.getElementById('ag-next').click(); }); // (V40.53.2: um dia por clique) await p.waitForTimeout(300);
   await p.evaluate((dz) => document.querySelector('#ag-cols .ag-day-btn[data-day="' + dz + '"]').click(), DZ); await p.waitForTimeout(300);
   await p.evaluate(() => { document.getElementById('ag-day').scrollTop = (9 * 60 - 7 * 60) * 3.2 - 40; }); await p.waitForTimeout(150);
   await p.evaluate(() => { const x = document.getElementById('undo-pill-x'); if (!document.getElementById('undo-pill').classList.contains('hidden')) x.click(); }); // a foto sem o aviso da seção anterior
@@ -1183,7 +1187,7 @@ const hhmm = (m) => String(Math.floor(m / 60)).padStart(2, '0') + ':' + String(m
   await ct.locator('[data-hand]').click(); await p.waitForTimeout(400);
   await p.locator('.ag-view[data-view="week"]').click(); await p.waitForTimeout(150);
   await p.locator('#ag-today').click(); await p.waitForTimeout(150);
-  for (let i = 0; i < 2; i++) { await p.locator('#ag-next').click(); await p.waitForTimeout(250); }
+  await p.evaluate(() => { for (let i = 0; i < 14; i++) document.getElementById('ag-next').click(); }); await p.waitForTimeout(400); // (V40.53.2: um dia por clique)
   const dur = 30; // V40.52.0: escolhido no "Quanto tempo?" (a tarefa vai pra mão sem duração)
   ok(/o tempo você escolhe ao clicar no horário/.test(await p.evaluate(() => document.getElementById('ag-place-meta').textContent)), 'a faixa da mão: "o tempo você escolhe ao clicar no horário"');
   const bt = await p.evaluate((de) => [...document.querySelectorAll(`#ag-cols .ag-list[data-day="${de}"] .ag-push`)].map((b) => {
@@ -1289,7 +1293,7 @@ const hhmm = (m) => String(Math.floor(m / 60)).padStart(2, '0') + ':' + String(m
   }, [UID, DF]);
   for (let i = 0; i < 3 && await p.evaluate(() => !!document.querySelector('[role="dialog"]:not(.hidden)')); i++) { await p.keyboard.press('Escape'); await p.waitForTimeout(200); } // o que a seção de cima deixou aberto
   await p.locator('#tab-agenda').click(); await p.waitForTimeout(250);
-  await p.evaluate(() => { document.querySelector('.ag-view[data-view="week"]').click(); document.getElementById('ag-today').click(); for (let i = 0; i < 4; i++) document.getElementById('ag-next').click(); }); await p.waitForTimeout(300);
+  await p.evaluate(() => { document.querySelector('.ag-view[data-view="week"]').click(); document.getElementById('ag-today').click(); for (let i = 0; i < 28; i++) document.getElementById('ag-next').click(); }); // (V40.53.2: um dia por clique) await p.waitForTimeout(300);
   await p.evaluate((dz) => document.querySelector('#ag-cols .ag-day-btn[data-day="' + dz + '"]').click(), DF); await p.waitForTimeout(300);
   await p.evaluate(() => { document.getElementById('ag-day').scrollTop = (10 * 60 - 7 * 60) * 3.2 - 120; }); await p.waitForTimeout(150);
   const af = await p.evaluate(() => ['f_af2', 'f_af3', 'f_af4'].map((id) => {

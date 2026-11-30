@@ -62,7 +62,7 @@ async function waitFor(fn, ms = 8000) { const t0 = Date.now(); while (Date.now()
   const alive = () => srv.alive('blocos', UID).filter((b) => b.date === DAY);
   await waitFor(() => d.querySelectorAll('section.col').length === 5);
   click($('tab-agenda')); await sleep(60);
-  click(d.querySelector('.ag-view[data-view="week"]')); click($('ag-today')); click($('ag-next')); click($('ag-next')); await sleep(60);
+  click(d.querySelector('.ag-view[data-view="week"]')); click($('ag-today')); for (let i = 0; i < 14; i++) click($('ag-next')); // (V40.53.2: um dia por clique) await sleep(60);
   click(d.querySelector(`#ag-cols .ag-day-btn[data-day="${DAY}"]`)); await sleep(60);
   const tl = $('ag-timeline');
   tl.getBoundingClientRect = () => ({ top: 0, bottom: 4000, left: 0, right: 800, width: 800, height: 4000, x: 0, y: 0 }); // jsdom não tem layout: a régua começa no y 0

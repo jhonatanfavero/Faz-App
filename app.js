@@ -4464,7 +4464,7 @@ window.exportFazBackup = async function() {
         payload = JSON.stringify({
             signature: FAZ_BACKUP_SIGNATURE,
             app: 'Faz / TimeBlock',
-            version: 'v40.53.1',
+            version: 'v40.53.2',
             exportedAt: new Date().toISOString(),
             summary: fazDataSummary(data),
             data: data

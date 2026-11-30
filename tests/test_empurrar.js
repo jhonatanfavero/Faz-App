@@ -197,7 +197,7 @@ const R = (id, start, dur) => ({ id, start, dur });
   // C1) Semana com a tarefa na mão
   await hand30(T30);
   await waitFor(() => pd.querySelector('#ag-cols .ag-gap'), 4000);
-  for (let i = 0; i < 3; i++) { click(Q('ag-next')); await sleep(30); }
+  for (let i = 0; i < 21; i++) { click(Q('ag-next')); await sleep(10); } // (V40.53.2: um dia por clique)
   const col = () => [...pd.querySelectorAll(`#ag-cols .ag-list[data-day="${D1}"] .ag-gap`)].map((g) => txt(g) + (g.dataset.push ? ' [' + g.dataset.push + ']' : ''));
   ok(J(col()) === J(['Colocar às 07:00 Manhã', 'Encaixar às 09:00 [3]', 'Encaixar às 09:30 [2]', 'Encaixar às 10:00 Manhã [1]', 'Colocar às 11:00 Manhã', 'Colocar às 12:00 Tarde', 'Colocar às 18:00 Noite']),
     'Semana, 30 min na mão: "Encaixar às" nas emendas e no vago curto (com quantos descem), "Colocar às" onde cabe: ' + col().join(' | '));
@@ -216,7 +216,7 @@ const R = (id, start, dur) => ({ id, start, dur });
   click(Q('tab-listas')); await sleep(40);
   await hand30(T30b);
   await waitFor(() => pd.querySelector('#ag-cols .ag-gap'), 4000);
-  if (!pd.querySelector(`#ag-cols .ag-day-btn[data-day="${D1}"]`)) { click(Q('ag-today')); await sleep(30); for (let i = 0; i < 3; i++) { click(Q('ag-next')); await sleep(30); } }
+  if (!pd.querySelector(`#ag-cols .ag-day-btn[data-day="${D1}"]`)) { click(Q('ag-today')); await sleep(30); for (let i = 0; i < 21; i++) { click(Q('ag-next')); await sleep(10); } }
   click(pd.querySelector(`#ag-cols .ag-day-btn[data-day="${D1}"]`)); await sleep(60);
   const pp = [...pd.querySelectorAll('#ag-timeline .ag-push-pill')].map((x) => x.dataset.gapStart + ' [' + x.dataset.push + ']');
   ok(J(pp) === J(['540 [3]', '570 [2]']) && /os blocos de baixo descem/.test(Q('ag-place-hint').textContent), 'visão Dia: "↓ Encaixar às" nas duas emendas; a barra explica: "' + Q('ag-place-hint').textContent + '"');

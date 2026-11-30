@@ -199,10 +199,10 @@ server.storedSession = { access_token: 'tok', user: { id: UID, email: 'pessoa@te
   ok(JSON.stringify(times) === JSON.stringify([...times].sort()), `blocos em ordem de horário (${times[0]} … ${times[times.length - 1]})`);
   ok(d.querySelectorAll('#ag-cols .ag-now').length === 1, 'bloco do horário atual (07:20) destacado: ' + (d.querySelector('#ag-cols .ag-now p') || {}).textContent);
   ok($('board-summary').textContent.startsWith((cnt('2026-11-16') + cnt('2026-11-17')) + ' blocos em 7 dias'), 'resumo: "' + $('board-summary').textContent + '"');
-  click($('ag-next'));
-  ok($('ag-label').textContent === '23 a 29 de nov', 'próxima semana: "' + $('ag-label').textContent + '"');
+  click($('ag-next')); // V40.53.2: as setas andam um dia (eram os 7)
+  ok($('ag-label').textContent === '17 a 23 de nov', 'a seta anda um dia: "' + $('ag-label').textContent + '"');
   click($('ag-prev')); click($('ag-prev'));
-  ok($('ag-label').textContent === '9 a 15 de nov', 'semana anterior: "' + $('ag-label').textContent + '"');
+  ok($('ag-label').textContent === '15 a 21 de nov', 'e volta um dia de cada vez: "' + $('ag-label').textContent + '"');
   click($('ag-today'));
   const mvId = agCols()[0].querySelector('[data-block]').dataset.block;
   server.patch('blocos', UID, mvId, { date: '2026-11-18' });
@@ -533,7 +533,7 @@ server.storedSession = { access_token: 'tok', user: { id: UID, email: 'pessoa@te
     const mk = (id, st, dur, extra) => server.insert('blocos', UID, Object.assign({ id, date: DAY, start_min: st, duration: dur, title: 'Bloco ' + id.slice(-1).toUpperCase(), type: 'focus', theme: 'focus', tag_id: null, microblocks: [], completed: false, was_delayed: false, linked_note_ids: [], color: null, archived: false, deleted: false }, extra || {}));
     const A = 'f_s_a', Bk = 'f_s_b', C = 'f_s_c';
     mk(A, 540, 30); mk(Bk, 570, 30); mk(C, 660, 15); // A 09:00–09:30, B 09:30–10:00 (encostado no A), C 11:00–11:15
-    click($('tab-agenda')); click(d.querySelector('.ag-view[data-view="week"]')); click($('ag-today')); click($('ag-next')); click($('ag-next'));
+    click($('tab-agenda')); click(d.querySelector('.ag-view[data-view="week"]')); click($('ag-today')); for (let i = 0; i < 14; i++) click($('ag-next')); // (V40.53.2: um dia por clique)
     await waitFor(() => d.querySelector(`#ag-cols [data-block="${C}"]`));
     ok($('ag-label').textContent === '30 de nov a 6 de dez' && /espaço livre/.test($('ag-tip').textContent), 'Semana mostra o lembrete: "' + $('ag-tip').textContent + '"');
     click(d.querySelector(`#ag-cols .ag-day-btn[data-day="${DAY}"]`)); await sleep(40);
@@ -671,7 +671,7 @@ server.storedSession = { access_token: 'tok', user: { id: UID, email: 'pessoa@te
 
     // 11) dia que já passou: o bloco arrastado continua (ou vira) "passado"
     click(d.querySelector('.ag-view[data-view="week"]')); click($('ag-today'));
-    for (let i = 0; i < 15; i++) click($('ag-prev')); // semana de 3 a 9 de agosto
+    for (let i = 0; i < 105; i++) click($('ag-prev')); // semana de 3 a 9 de agosto (V40.53.2: um dia por clique)
     server.insert('blocos', UID, { id: 'f_s_p', date: '2026-08-05', start_min: 540, duration: 30, title: 'Bloco P', type: 'focus', theme: 'focus', tag_id: null, microblocks: [], completed: false, was_delayed: false, linked_note_ids: [], color: null, archived: false, deleted: false });
     await waitFor(() => d.querySelector('#ag-cols [data-block="f_s_p"]'));
     click(d.querySelector('#ag-cols .ag-day-btn[data-day="2026-08-05"]')); await sleep(40);
@@ -682,7 +682,7 @@ server.storedSession = { access_token: 'tok', user: { id: UID, email: 'pessoa@te
     server.patch('blocos', UID, 'f_s_p', { deleted: true });
 
     // 12) com tarefa na mão, os blocos não se mexem
-    click(d.querySelector('.ag-view[data-view="week"]')); click($('ag-today')); click($('ag-next')); click($('ag-next')); click($('tab-listas')); await sleep(40);
+    click(d.querySelector('.ag-view[data-view="week"]')); click($('ag-today')); for (let i = 0; i < 14; i++) click($('ag-next')); // (V40.53.2: um dia por clique) click($('tab-listas')); await sleep(40);
     click(d.querySelector(`.card[data-id="${server.alive('tarefas', UID).filter((t) => !t.archived)[0].id}"] [data-hand]`));
     click(d.querySelector(`#ag-cols .ag-day-btn[data-day="${DAY}"]`)); await sleep(40);
     server.log.length = 0;

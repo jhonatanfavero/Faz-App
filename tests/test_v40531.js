@@ -109,7 +109,9 @@ function fakeGeometry(w) {
 
   console.log('\nD) Versão:');
   const sw = fs.readFileSync(path.join(REPO, 'sw.js'), 'utf8');
-  ok(/const CACHE_NAME = 'timeblock-v40-53-1';/.test(sw) && /\/\/ V10\.64 - v40\.53\.1 /.test(sw) && /v40\.53\.1<\/div>/.test(fs.readFileSync(path.join(REPO, 'index.html'), 'utf8')) && /v40\.53\.1<\/div>/.test(fs.readFileSync(path.join(REPO, 'kanban.html'), 'utf8')) && /version: 'v40\.53\.1'/.test(fs.readFileSync(path.join(REPO, 'app.js'), 'utf8')), 'v40.53.1 (V10.64) no sw.js, nos dois selos e no app.js');
+  // (da V40.53.2 em diante, o número é o do sw.js: a suíte da versão nova confere qual é)
+  const vNum = ((sw.match(/const CACHE_NAME = 'timeblock-v(\d+-\d+-\d+)';/) || [])[1] || '').replace(/-/g, '.'), vRe = vNum.replace(/\./g, '\\.');
+  ok(/^40\.(53\.[1-9]|5[4-9]\.\d+|[6-9]\d\.\d+)$/.test(vNum) && /\/\/ V10\.64 - v40\.53\.1 /.test(sw) && new RegExp(`v${vRe}<\\/div>`).test(fs.readFileSync(path.join(REPO, 'index.html'), 'utf8')) && new RegExp(`v${vRe}<\\/div>`).test(fs.readFileSync(path.join(REPO, 'kanban.html'), 'utf8')) && new RegExp(`version: 'v${vRe}'`).test(fs.readFileSync(path.join(REPO, 'app.js'), 'utf8')), `v${vNum} (da V40.53.1 em diante) no sw.js, nos dois selos e no app.js`);
   ok(A.errors.length === 0, 'nenhum erro de página' + (A.errors.length ? ': ' + A.errors[0].slice(0, 200) : ''));
 
   console.log(`\n==== RESULTADO: ${pass} passaram, ${fail} falharam ====`);

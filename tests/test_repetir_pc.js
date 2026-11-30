@@ -74,7 +74,7 @@ server.storedSession = { access_token: 'tok', user: { id: UID, email: 'pessoa@te
   const menuItems = () => [...d.querySelectorAll('body > div[role="menu"] button')].map((b) => T(b));
   const goWeek = async (day) => {
     click(d.querySelector('.ag-view[data-view="week"]')); await sleep(30);
-    for (let i = 0; i < 20 && !d.querySelector('#ag-cols .ag-list[data-day="' + day + '"]'); i++) { // vai pra trás ou pra frente a partir da semana na tela
+    for (let i = 0; i < 140 && !d.querySelector('#ag-cols .ag-list[data-day="' + day + '"]'); i++) { // vai pra trás ou pra frente a partir da semana na tela (V40.53.2: um dia por clique)
       const first = d.querySelector('#ag-cols .ag-list[data-day]').dataset.day;
       click($(day < first ? 'ag-prev' : 'ag-next')); await sleep(30);
     }

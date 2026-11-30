@@ -342,7 +342,7 @@ const names = (l) => (l || []).map((p) => p.name).join(',');
   ok(!vis('modal-task'), '(Cancelar fecha)');
   // bloco que já existe: sem a linha dos períodos
   click(pd.querySelector('.ag-view[data-view="week"]')); click(Q('ag-today')); await sleep(20);
-  for (let i = 0; i < 10 && !pd.querySelector('#ag-cols [data-block="' + reu.id + '"]'); i++) { click(Q('ag-next')); await sleep(15); } // V40.52.0: a Semana anda de 7 em 7 a partir de hoje
+  for (let i = 0; i < 70 && !pd.querySelector('#ag-cols [data-block="' + reu.id + '"]'); i++) { click(Q('ag-next')); await sleep(5); } // V40.53.2: a Semana anda um dia por clique
   const blockEl = pd.querySelector('#ag-cols [data-block="' + reu.id + '"]');
   if (blockEl) { click(blockEl); await sleep(40); }
   ok(!!blockEl && vis('modal-task') && !vis('f-per-wrap') && Q('f-title').value === 'Reunião', 'bloco que já existe aberto (Reunião, na semana de 14/12): sem a linha "Período"');

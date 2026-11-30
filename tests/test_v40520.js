@@ -281,11 +281,11 @@ const EU = 'aaaaaaaa-1111-4111-8111-111111111111';
   for (let i = 0; i < 6 && cd.querySelectorAll('#ag-cols .ag-list').length > 3; i++) { click(Q('zoom-in')); await sleep(10); }
   ok(cd.querySelectorAll('#ag-cols .ag-list').length === 3 && days() === '11-16 11-17 11-18' && !Q('ag-cols').classList.contains('zoomed') && n1 === 6, '+ no zoom: menos dias na janela (6, ..., 3), sem rolar pro lado');
   click(Q('ag-next')); await sleep(20);
-  ok(days() === '11-19 11-20 11-21' && T(Q('ag-label')) === '19 a 21 de nov', 'a seta anda os 3 dias da tela (19 a 21)');
+  ok(days() === '11-17 11-18 11-19' && T(Q('ag-label')) === '17 a 19 de nov', 'a seta anda um dia (17 a 19; V40.53.2, eram os 3 da tela)');
   cd.body.dispatchEvent(new cw.KeyboardEvent('keydown', { key: 'ArrowRight', bubbles: true }));
-  ok(days() === '11-22 11-23 11-24', 'a seta do teclado também (22 a 24)');
+  ok(days() === '11-18 11-19 11-20', 'a seta do teclado também (18 a 20)');
   click(Q('zoom-reset')); await sleep(20);
-  ok(cd.querySelectorAll('#ag-cols .ag-list').length === 7 && days().startsWith('11-22'), 'voltar ao normal: 7 dias, a partir do mesmo dia');
+  ok(cd.querySelectorAll('#ag-cols .ag-list').length === 7 && days().startsWith('11-18'), 'voltar ao normal: 7 dias, a partir do mesmo dia');
   ok(/V40\.52\.0: "QUANTO TEMPO\?"/.test(page) && /V40\.52\.0 — SEMANA EM JANELA DE DIAS/.test(page) && /V40\.52\.0: ARRASTAR OS ITENS DO CHECKLIST/.test(page), 'os comentários da V40.52.0 no kanban.html');
   ok(errors.length === 0, 'sem erro no PC' + (errors.length ? ': ' + errors[0].slice(0, 300) : ''));
   console.log(`\n==== RESULTADO: ${pass} passaram, ${fail} falharam ====`);

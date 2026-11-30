@@ -98,8 +98,8 @@ server.storedSession = { access_token: 'tok', user: { id: UID, email: 'pessoa@te
   // ======================================================================================================
   console.log('\nC) Visão Dia e dia sem nada:');
   press(d.body, 'Escape'); await sleep(20);
-  // V40.52.0: a Semana são 7 dias a partir de hoje (15 a 21/11); a seta pra trás mostra 08 a 14, com o dia 13
-  click($('ag-prev')); await sleep(40);
+  // V40.52.0: a Semana são 7 dias a partir de hoje (15 a 21/11); 7 vezes a seta pra trás (V40.53.2: um dia cada) mostra 08 a 14, com o dia 13
+  for (let i = 0; i < 7; i++) click($('ag-prev')); await sleep(40);
   click(d.querySelector(`#ag-cols .ag-day-btn[data-day="2026-11-13"]`)); await sleep(60);
   ok(T($('ag-label')) === 'Sexta, 13 de novembro', 'visão Dia no dia 13 (' + T($('ag-label')) + ')');
   click($('ag-rep')); tab('today'); await sleep(10);
@@ -164,7 +164,7 @@ server.storedSession = { access_token: 'tok', user: { id: UID, email: 'pessoa@te
 
   // ======================================================================================================
   // V40.52.0 (escolha dele em 29/11, "PC e celular"): a Semana é uma janela de 7 dias a partir do dia de referência
-  // (era de segunda a domingo, V40.29.0); as setas andam 7 (ou os N dias do zoom)
+  // (era de segunda a domingo, V40.29.0); as setas andam um dia (V40.53.2; eram os 7, ou os N dias do zoom)
   console.log('\nF) A Semana é uma janela de 7 dias (V40.52.0; era de segunda a domingo):');
   const dias = () => [...d.querySelectorAll('#ag-cols .ag-list')].map((l) => l.dataset.day);
   click(d.querySelector('.ag-view[data-view="week"]')); click($('ag-today')); await sleep(60);
@@ -174,10 +174,12 @@ server.storedSession = { access_token: 'tok', user: { id: UID, email: 'pessoa@te
   ok($('f-date').value === '2026-11-15', '"Novo bloco" com hoje na tela: já vem em hoje');
   press(d.body, 'Escape'); await sleep(30);
   click($('ag-next')); await sleep(40);
-  ok(T($('ag-label')) === '22 a 28 de nov' && dias()[0] === '2026-11-22' && dias()[6] === '2026-11-28', 'seta pra frente: os 7 dias seguintes (22 a 28)');
+  ok(T($('ag-label')) === '16 a 22 de nov' && dias()[0] === '2026-11-16' && dias()[6] === '2026-11-22', 'seta pra frente: anda um dia (16 a 22; V40.53.2, eram os 7)');
   click($('ag-new')); await sleep(30);
-  ok($('f-date').value === '2026-11-22', '"Novo bloco" sem hoje na tela: vem no primeiro dia');
+  ok($('f-date').value === '2026-11-16', '"Novo bloco" sem hoje na tela: vem no primeiro dia');
   press(d.body, 'Escape'); await sleep(30);
+  for (let i = 0; i < 6; i++) click($('ag-next')); await sleep(40);
+  ok(T($('ag-label')) === '22 a 28 de nov' && dias()[0] === '2026-11-22', 'mais 6 vezes: 22 a 28 (um dia por vez)');
   click(d.querySelector('#ag-cols .ag-day-btn[data-day="2026-11-26"]')); await sleep(40);
   ok(T($('ag-label')) === 'Quinta, 26 de novembro', 'clicou no nome da quinta: abre o Dia');
   click($('ag-next')); click($('ag-next')); click($('ag-next')); click($('ag-next')); await sleep(40);

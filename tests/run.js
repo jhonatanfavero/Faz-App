@@ -66,6 +66,7 @@ const SUITES = [
     ['V40.52.0: tarefas sem duração ("Quanto tempo?"), notas nos cartões, Semana em janela e arrastar o checklist (celular e PC)', 'test_v40520.js', [ROOT, DADOS]],
     ['V40.53.0: Quadros no celular no jeito do Trello (topo só com o ←, lista dos quadros, Adicionar cartão no fim, a Ficha com Lista e Agendar)', 'test_v40530.js', [ROOT, DADOS]],
     ['V40.53.1: Arquivar e Excluir em cima (no lugar do topo das Listas) e menores', 'test_v40531.js', [ROOT, DADOS]],
+    ['V40.53.2: PC, as setas da Agenda andam um dia (com qualquer número de dias na tela)', 'test_v40532.js', [ROOT, DADOS]],
     ['Texto digitado nunca vira HTML', 'test_injecao.js', [ROOT]],
 ];
 // A versão tem que ser a mesma no selo do celular, no selo do PC, no cache do service worker, no backup e no package.json.

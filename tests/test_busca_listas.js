@@ -42,39 +42,43 @@ function prepare(d) { // d: { tags, tasks } (arrays do celular), muda no lugar
   const tick = () => sleep(30);
   ev(`(function(){ const d = { tags: tagsDb, tasks: backlogDb }; (${prepare.toString()})(d); saveTags && saveTags(); saveBacklog(); })()`);
   w.openListSheet(); w.switchListTab('backlog'); await tick();
-  ok(ev('activeColumnId') === C.ALFA && !$('backlog-search-btn').classList.contains('hidden') && $('bl-search-row').classList.contains('hidden'), '(Listas aberta na ALFA; a lupa da busca no topo, a busca fechada)');
+  w.openBoardMenu();
+  ok(ev('activeColumnId') === C.ALFA && !!d.querySelector('#fx-pick-list [data-fx-k="busca"]') && $('bl-search-row').classList.contains('hidden'), '(Quadro aberto na ALFA; "Buscar nas listas" no ⋯ do quadro (V40.53.0), a busca fechada)');
+  w.fxPickClose();
   w.openBacklogSearch(); await sleep(90);
   ok(!$('bl-search-row').classList.contains('hidden') && d.activeElement === $('bl-search-input'), 'a lupa abre o campo "Buscar nas listas" com o cursor nele');
   const type = async (q) => { $('bl-search-input').value = q; $('bl-search-input').dispatchEvent(new w.Event('input', { bubbles: true })); await sleep(220); };
   const colEl = (id) => d.querySelector(`#backlog-columns-wrapper > [data-column-id="${id}"]`);
   const cardIds = (id) => [...colEl(id).querySelectorAll('[data-bl-card]')].map((c) => c.dataset.blCard);
   const titleOf = (id) => J(`backlogDb.find((t) => t.id === ${JSON.stringify(id)}).title`);
-  const dots = () => [...$('backlog-column-dots').children].map((b) => b.textContent.trim() || '·');
+  // V40.53.0: as bolinhas saíram; com a busca, o número de cada lista vira "achados/total" (no nome da lista)
+  const cnt = (id) => colEl(id).querySelector('.zoom-col-count').textContent;
+  const dots = () => Object.values(C).map((id) => { const n = cnt(id).split('/')[0]; return n === '0' ? '·' : n; });
   await type('geo');
   const idFog = J(`backlogDb.find((t) => t.title === 'Geo Fogaça').id`), idTon = J(`backlogDb.find((t) => t.title === 'GEO TONIAL').id`), idVal = J(`backlogDb.find((t) => t.title === 'GEO VALDIR BELUSSO').id`);
   ok(cardIds(C.BETA).join() === idFog && cardIds(C.GAMA).join() === [idTon, idVal].join() && cardIds(C.DELTA).length === 0 && cardIds(C.ALFA).length === 1, '"geo": cada lista só com os cartões que batem (BETA 1, GAMA 2, ALFA 1, DELTA 0)');
-  ok(dots().join(' ') === '1 1 2 · ·', 'as bolinhas viram o número de achados de cada lista (' + dots().join(' ') + ')');
+  ok(dots().join(' ') === '1 1 2 · ·', 'cada lista mostra quantos achou (' + dots().join(' ') + ')');
   ok($('bl-search-info').textContent === '4 em 3 listas', 'o campo diz: "' + $('bl-search-info').textContent + '"');
-  ok($('backlog-count').textContent === '1 de 27' && $('backlog-column-title').textContent === 'ALFA', 'o nome da lista na tela diz "1 de 27"');
+  ok(cnt(C.ALFA) === '1/27', 'o número da lista diz "1/27"');
   const fogH4 = d.querySelector(`[data-bl-card="${idFog}"] h4`);
   ok(fogH4.querySelector('mark.bl-hl') && fogH4.querySelector('mark.bl-hl').textContent === 'Geo' && fogH4.textContent === 'Geo Fogaça', 'a palavra achada fica marcada no nome ("Geo" Fogaça)');
   const inj = d.querySelector(`#backlog-columns-wrapper [data-column-id="${C.ALFA}"] [data-bl-card] h4`);
   ok(inj && !inj.querySelector('img') && inj.textContent.indexOf('<img src=x') === 0 && inj.querySelector('mark.bl-hl').textContent === 'geo', 'texto digitado no nome não vira HTML (só a marca entra)');
   // sem achado na lista da tela → vai pra primeira que tem
   await type('fogaca');
-  ok(dots().join(' ') === '· 1 · · ·' && ev('activeColumnId') === C.BETA && $('backlog-column-title').textContent === 'BETA' && $('backlog-count').textContent === '1 de 8', 'sem acento ("fogaca"): a ALFA não tem nada, então vai sozinho pra BETA ("1 de 8")');
+  ok(dots().join(' ') === '· 1 · · ·' && ev('activeColumnId') === C.BETA && cnt(C.BETA) === '1/8', 'sem acento ("fogaca"): a ALFA não tem nada, então vai sozinho pra BETA ("1/8")');
   ok(d.querySelector(`[data-bl-card="${idFog}"] mark.bl-hl`).textContent === 'Fogaça', '...e marca "Fogaça", com o ç');
-  ok(/Nada nesta lista com essa busca/.test(colEl(C.ALFA).textContent) && /Os números embaixo do nome mostram onde achou/.test(colEl(C.ALFA).textContent), 'a lista sem achado explica: "Nada nesta lista com essa busca"');
+  ok(/Nada nesta lista com essa busca/.test(colEl(C.ALFA).textContent), 'a lista sem achado explica: "Nada nesta lista com essa busca"');
   // várias palavras: nome + tag
   await type('geo qualite');
   ok(cardIds(C.GAMA).join() === idTon && cardIds(C.BETA).length === 0 && ev('activeColumnId') === C.GAMA, '"geo qualite": só o GEO TONIAL (tag QUALITÊ, sem acento) e vai pra GAMA');
-  const tonP = d.querySelector(`[data-bl-card="${idTon}"] p`);
-  ok(/· QUALITÊ$/.test(tonP.textContent) && tonP.querySelector('mark.bl-hl').textContent === 'QUALITÊ', 'achou pela tag: o nome dela aparece marcado ("· QUALITÊ")');
+  const tonP = d.querySelector(`[data-bl-card="${idTon}"] .bl-card-sub`);
+  ok(tonP && /QUALITÊ$/.test(tonP.textContent) && tonP.querySelector('.bl-hit mark.bl-hl').textContent === 'QUALITÊ', 'achou pela tag: o nome dela aparece marcado embaixo do nome ("QUALITÊ")');
   // checklist
   await type('cartorio');
   const idDoc = J(`backlogDb.find((t) => t.title === 'DOCUMENTOS LUCIMAR').id`);
-  const docItems = [...d.querySelectorAll(`[data-bl-card="${idDoc}"] .flex.flex-col span.truncate`)].map((s) => s.textContent);
-  ok(ev('activeColumnId') === C.ALFA && cardIds(C.ALFA).join() === idDoc && docItems[0] === 'Ligar pro cartório' && d.querySelector(`[data-bl-card="${idDoc}"] .flex.flex-col mark.bl-hl`).textContent === 'cartório', 'pelo checklist: o item onde achou vem primeiro, marcado ("cartório")');
+  const docHit = d.querySelector(`[data-bl-card="${idDoc}"] .bl-card-sub .bl-hit`);
+  ok(ev('activeColumnId') === C.ALFA && cardIds(C.ALFA).join() === idDoc && docHit && docHit.textContent === 'Ligar pro cartório' && docHit.querySelector('mark.bl-hl').textContent === 'cartório', 'pelo checklist: o item onde achou aparece embaixo do nome, marcado ("cartório"); V40.53.0: o cartão não mostra mais o checklist');
   // nada
   await type('xyz123');
   ok($('bl-search-info').textContent === 'Nada' && /Nenhum cartão com essa busca/.test(colEl(ev('activeColumnId')).textContent) && dots().every((x) => x === '·'), 'nada achado: "Nada" no campo e "Nenhum cartão com essa busca" na lista');
@@ -83,7 +87,7 @@ function prepare(d) { // d: { tags, tasks } (arrays do celular), muda no lugar
   w.scrollToColumn(C.BETA); await tick();
   w.openBacklogForm(); $('backlog-input').value = 'Comprar pão'; w.saveBacklogForm(); await tick();
   const idPao = J(`backlogDb.find((t) => t.title === 'Comprar pão').id`);
-  ok(cardIds(C.BETA).join() === [idFog, idPao].join() && $('backlog-count').textContent === '2 de 9', 'tarefa nova durante a busca aparece na lista mesmo sem bater ("2 de 9")');
+  ok(cardIds(C.BETA).join() === [idFog, idPao].join() && cnt(C.BETA) === '2/9', 'tarefa nova durante a busca aparece na lista mesmo sem bater ("2/9")');
   w.openBacklogForm(idFog); $('backlog-input').value = 'Fogaça (sem a palavra)'; w.saveBacklogForm(); await tick();
   ok(cardIds(C.BETA).includes(idFog) && titleOf(idFog) === 'Fogaça (sem a palavra)', 'editada durante a busca (sem a palavra): continua na tela');
   await type('geo ');
@@ -92,7 +96,7 @@ function prepare(d) { // d: { tags, tasks } (arrays do celular), muda no lugar
   ok(!cardIds(C.BETA).includes(idPao) && !cardIds(C.BETA).includes(idFog), 'palavra nova: as que não batem saem');
   // o X fecha e limpa
   w.closeBacklogSearch(); await tick();
-  ok($('bl-search-row').classList.contains('hidden') && $('bl-search-input').value === '' && cardIds(C.BETA).length === 9 && /^\d+$/.test($('backlog-count').textContent) && dots().every((x) => x === '·') && !d.querySelector('#backlog-columns-wrapper mark'), 'o X fecha a busca: todas as tarefas de volta, sem marcas, bolinhas normais');
+  ok($('bl-search-row').classList.contains('hidden') && $('bl-search-input').value === '' && cardIds(C.BETA).length === 9 && /^\d+$/.test(cnt(C.BETA)) && !d.querySelector('#backlog-columns-wrapper mark'), 'o X fecha a busca: todas as tarefas de volta, sem marcas, o número normal');
   // o voltar do celular fecha a busca (não a tela)
   w.openBacklogSearch(); await sleep(90); await type('geo');
   ok(ev('navBack()') === true && $('bl-search-row').classList.contains('hidden') && ev('blSearchQ') === '' && !$('list-sheet').classList.contains('translate-y-full'), 'o voltar fecha a busca primeiro (a Lista continua aberta)');

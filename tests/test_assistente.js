@@ -95,13 +95,16 @@ const base = () => ({
   data.tb_master_db = JSON.stringify(blocks);
   const B = await boot(REPO, data), { w, $ } = B, d = w.document;
   w.openListSheet();
-  const pills = [...d.querySelectorAll('[id^="btn-list-"]')].map((b) => b.id.replace('btn-list-', ''));
-  ok(pills.join() === 'assistant,backlog,routines,notes,financial,goals' && $('btn-list-assistant').getAttribute('aria-label') === 'Assistente' && $('btn-list-assistant').className.includes('w-9'), 'a primeira pílula é a do Assistente (só o ícone, estreita); V40.21.0: Metas na última, também só o ícone');
+  // V40.53.0: as pílulas saíram (o Menu é o caminho; o topo diz onde está): o Assistente é um botão do Menu
+  ok(!d.querySelector('[id^="btn-list-"]') && !$('list-tabs'), 'sem a fileira de pílulas (V40.53.0: o topo só com o ←)');
+  w.openHub();
+  ok(!!d.querySelector('#hub-grid [data-hub="assistant"]'), 'o Assistente está no Menu');
+  w.closeAllSheets(); w.openListSheet();
   ok(!$('view-backlog').classList.contains('hidden') && $('view-assistant').classList.contains('hidden'), 'o botão das listas continua abrindo nas Listas');
   w.switchListTab('assistant');
   const feedTxt = () => $('assistant-feed').textContent;
   const today = blocks.filter((b) => b.date === '2026-11-15');
-  ok(!$('view-assistant').classList.contains('hidden') && $('view-backlog').classList.contains('hidden') && $('btn-list-assistant').className.includes('bg-white'), 'tocar na pílula abre o Assistente');
+  ok(!$('view-assistant').classList.contains('hidden') && $('view-backlog').classList.contains('hidden') && $('list-title').textContent === 'Assistente', 'abrir o Assistente (o topo diz "Assistente")');
   ok(feedTxt().startsWith('Boa noite! Hoje é domingo, 15 de novembro. Você tem ' + today.length + ' blocos na agenda'), 'abre com o resumo do dia, com os dados do aparelho (' + today.length + ' blocos hoje)');
   ok(!d.querySelector('#assistant-feed img') && feedTxt().includes('<img src=x onerror=alert(1)>'), 'nome com HTML aparece como texto');
   ok(d.querySelectorAll('#assistant-chips button').length === 10, 'as 10 sugestões aparecem embaixo');
@@ -115,7 +118,7 @@ const base = () => ({
   w.assistantRestart();
   ok(d.querySelectorAll('#assistant-feed > div').length === 1 && feedTxt().startsWith('Boa noite!'), '"Recomeçar" volta pro resumo de agora');
   w.switchListTab('financial');
-  ok(!$('view-financial').classList.contains('hidden') && $('btn-list-assistant').className.includes('w-9') && !$('btn-list-assistant').className.includes('bg-white'), 'as outras abas continuam iguais');
+  ok(!$('view-financial').classList.contains('hidden') && $('view-assistant').classList.contains('hidden') && $('list-title').textContent === 'Finanças', 'as outras telas continuam iguais (o topo diz "Finanças")');
   ok(fin.length > 0 && B.errors.length === 0, 'nenhum erro de página' + (B.errors.length ? ': ' + B.errors[0].slice(0, 200) : ''));
 
   console.log(`\n==== RESULTADO: ${pass} passaram, ${fail} falharam ====`);

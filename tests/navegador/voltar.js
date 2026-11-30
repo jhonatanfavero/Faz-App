@@ -2,7 +2,7 @@
 // O voltar do Android e o Esc do teclado chegam ao CloseWatcher pelo mesmo caminho (são "pedidos de fechar"), então
 // aqui o Esc faz o papel do voltar; os toques são de verdade (pelo protocolo do navegador). Conferido:
 // (A) agenda: avisa antes de sair, desarma, e volta a perguntar depois de 3 s; (B) + → Config → Aparência por toques e
-// quatro voltares seguidos SEM tocar na tela (o Chrome aceita um armado novo a cada voltar); (C) Listas com "Apagar
+// quatro voltares seguidos SEM tocar na tela (o Chrome aceita um armado novo a cada voltar); (C) Quadros: o cartão aberto com "Apagar
 // tarefa?" por cima: voltar e toque no fundo escuro fecham só a janelinha, e a tela não fica fosca (o que está por
 // cima no meio da tela é a tela, não o fundo escuro); (D) tarefa na mão; (E) dias lado a lado: tocar num bloco e
 // voltar; (F) Android sem CloseWatcher: pelo histórico (o voltar do navegador).
@@ -54,31 +54,41 @@ const ANDROID = 'Mozilla/5.0 (Linux; Android 14; Pixel 8) AppleWebKit/537.36 (KH
   ok(!(await armado()) && t0 !== null && await m.evaluate(() => !document.getElementById('toast').classList.contains('opacity-0')), '4º voltar: o aviso de sair (cada voltar achou um armado, sem toque no meio)');
   await m.waitForTimeout(3200);
 
-  console.log('\nC) Listas com "Apagar tarefa?" por cima:');
+  console.log('\nC) Quadros com "Apagar tarefa?" por cima (V40.53.0: o Apagar fica no ⋯ do cartão aberto):');
   await tap('#list-btn');
   ok(await visivel('view-hub'), 'V40.48.0: o botão dos itens abre o menu grande');
   await tap('#hub-grid [data-hub="backlog"]');
-  const lixo = '#backlog-columns-wrapper [onclick*="requestDeleteBacklog"]';
+  ok(await visivel('qb-list-view') && await m.evaluate(() => document.getElementById('list-title').textContent === 'Quadros'), 'V40.53.0: Quadros, no menu grande, abre a lista dos quadros');
+  await tap('#qb-rows [data-board=""]');
+  ok(await visivel('backlog-list-view') && !(await visivel('qb-list-view')), 'tocou em Pessoal: o quadro');
   const n0 = await m.evaluate(() => backlogDb.length);
-  await tap(lixo);
-  ok(await visivel('backlog-delete-modal') && (await meio()).em === 'backlog-delete-modal', 'tocou na lixeira: "Apagar tarefa?" por cima das Listas');
+  await tap('#backlog-columns-wrapper [data-bl-card] .bl-cn');
+  ok(await visivel('backlog-form-view'), 'tocou no cartão: ele abre');
+  const apagar = async () => { await tap('#bl-form-more-btn'); await tap('#fx-pick-list [data-fx-k="apagar"]'); };
+  await apagar();
+  ok(await visivel('backlog-delete-modal') && (await meio()).em === 'backlog-delete-modal', '⋯ → Apagar: "Apagar tarefa?" por cima do cartão');
   await voltar();
   const c1 = await meio();
-  ok(!(await visivel('backlog-delete-modal')) && await aberta('list-sheet') && c1.em === 'list-sheet' && await m.evaluate(() => backlogDb.length) === n0, 'voltar: fecha só a janelinha; no meio da tela está a Lista (não o fundo escuro) e a tarefa fica');
+  ok(!(await visivel('backlog-delete-modal')) && await aberta('list-sheet') && await visivel('backlog-form-view') && c1.em === 'list-sheet' && await m.evaluate(() => backlogDb.length) === n0, 'voltar: fecha só a janelinha; no meio da tela está o cartão (não o fundo escuro) e a tarefa fica');
   await foto(m, 'cel-voltar-lista.png');
   const z0 = await m.evaluate(() => document.querySelectorAll('.z-\\[60\\].hidden:not([id$="-modal"])').length);
-  await tap(lixo);
+  await apagar();
   await m.touchscreen.tap(30, 110); await m.waitForTimeout(450);
-  ok(!(await visivel('backlog-delete-modal')) && await aberta('list-sheet') && (await meio()).em === 'list-sheet', 'tocar no fundo escuro fora da janelinha: também fecha só ela (antes ela ficava aberta)');
+  ok(!(await visivel('backlog-delete-modal')) && await aberta('list-sheet') && (await meio()).em === 'list-sheet' && await m.evaluate(() => backlogDb.length) === n0, 'tocar no fundo escuro fora da janelinha: também fecha só ela');
   ok(await m.evaluate(() => document.querySelectorAll('.z-\\[60\\].hidden:not([id$="-modal"])').length) === z0, 'e nenhum botão de bloco ou cartão some');
   await voltar();
-  ok(await aberta('list-sheet') && await visivel('view-hub') && await semFosca(), 'voltar: volta pro menu grande (as Listas vieram dele)');
+  ok(!(await visivel('backlog-form-view')) && await visivel('backlog-list-view') && await semFosca(), 'voltar: fecha o cartão (fica o quadro)');
+  await voltar();
+  ok(await visivel('qb-list-view') && await m.evaluate(() => document.getElementById('list-title').textContent === 'Quadros') && await semFosca(), 'voltar: a lista dos quadros');
+  await voltar();
+  ok(await aberta('list-sheet') && await visivel('view-hub') && await semFosca(), 'voltar: volta pro menu grande (os Quadros vieram dele)');
   await voltar();
   ok(!(await aberta('list-sheet')) && await semFosca(), 'voltar: fecha as Listas');
 
   console.log('\nD) Tarefa na mão:');
   await tap('#list-btn');
   await tap('#hub-grid [data-hub="backlog"]');
+  await tap('#qb-rows [data-board=""]');
   await tap('#backlog-columns-wrapper [onclick*="scheduleBacklogItem"]');
   ok(await m.evaluate(() => !!pendingIntent) && await visivel('floating-task'), 'tocou em agendar: tarefa na mão');
   await voltar();

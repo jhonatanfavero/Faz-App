@@ -28,7 +28,7 @@ const show = (f) => fs.readFileSync(path.join(REPO, f), "utf8");
   const s = w.document.createElement('script'); s.textContent = show('app.js'); w.document.body.appendChild(s);
   await new Promise((r) => setTimeout(r, 300));
   const tryRun = (code) => { try { w.eval(code); } catch (e) {} };
-  ['renderTimeline()', 'renderBacklog()', 'renderRoutinesList()', 'renderNotes()', 'renderFinancial()', 'renderTagsList()', 'renderTagSelector()', "expandedBacklogIds.add && expandedBacklogIds.add('bl_x'); renderBacklog()", "expandedRoutineIds.add && expandedRoutineIds.add('rt_x'); renderRoutinesList()", "openMoveCardModal('bl_x')", 'renderReports("today")'].forEach(tryRun);
+  ['renderTimeline()', 'renderBacklog()', 'renderRoutinesList()', 'renderNotes()', 'renderFinancial()', 'renderTagsList()', 'renderTagSelector()', "expandedBacklogIds.add && expandedBacklogIds.add('bl_x'); renderBacklog()", "expandedRoutineIds.add && expandedRoutineIds.add('rt_x'); renderRoutinesList()", "blSearchQ = normalizeText('lista-checklist'); renderBacklog()", "openBoardMenu(); blPickList && openBacklogForm('bl_x'); blPickList()", 'renderReports("today")'].forEach(tryRun);
   const found = [...w.document.querySelectorAll('img[id^="inj-"]')].map((e) => e.id.slice(4));
   const all = ['agenda-titulo', 'agenda-checklist', 'lista-titulo', 'lista-checklist', 'lista-nome', 'tag-nome', 'rotina-titulo', 'rotina-checklist', 'nota-titulo', 'nota-conteudo', 'financa-titulo'];
   const shownAsText = all.filter((k) => !found.includes(k) && w.document.body.textContent.includes(`id="inj-${k}"`));

@@ -1,5 +1,6 @@
-// V40.9.1 no app real (jsdom): listas afastadas, arrastar cartão entre listas e o sync desse movimento.
-// A geometria de verdade (toque real, rolagem, tamanhos) é conferida no Chrome pelo shots4.js;
+// V40.9.1 → V40.53.0 no app real (jsdom): arrastar o cartão entre as listas (com 1 ou 2 listas na tela), Arquivar e
+// Excluir embaixo, a beirada do quadro (anda UMA lista, só com o dedo parado lá) e o sync desse movimento.
+// A geometria de verdade (toque real, rolagem, tamanhos) é conferida no Chrome (tests/navegador/toque_listas.js);
 // aqui fica a lógica, com uma geometria falsa e previsível.
 // Uso: TZ='America/Sao_Paulo' node test_v4091.js <repo> <backup.json>
 const fs = require('fs'), boot = require('./boot_app');
@@ -9,27 +10,46 @@ let pass = 0, fail = 0;
 const ok = (c, m) => { if (c) { pass++; console.log('  ✅', m); } else { fail++; console.log('  ❌ FALHOU:', m); } };
 const waitFor = async (fn, ms = 9000) => { const t0 = Date.now(); while (Date.now() - t0 < ms) { try { if (fn()) return true; } catch (e) {} await sleep(50); } return false; };
 
-// Geometria falsa: área das listas de 340×600 em (0,60); listas de 150px a cada 158px;
-// dentro da lista, cada filho visível ocupa 50px a partir de y=100 (o título fica acima).
+// Geometria falsa: o quadro tem 340×600 em (0,60); as listas começam em x=12, com vão de 8px: 2 na tela = 150px cada,
+// 1 na tela = 300px (a próxima aparece 20px na direita). Dentro da lista: o nome em cima (40px) e cada cartão (ou o
+// espaço tracejado) com 44px a cada 50px a partir de y=100. Arquivar | Excluir: embaixo, de y=560 a 634.
 function fakeGeometry(w) {
   const Z = { left: 0, top: 0, right: 0, bottom: 0, width: 0, height: 0 };
   const box = (left, top, width, height) => ({ left, top, width, height, right: left + width, bottom: top + height });
+  const W = () => w.document.getElementById('backlog-columns-wrapper');
+  const two = () => W().classList.contains('bl-two');
+  const cw = () => (two() ? 150 : 300);
+  const colX = (col) => { const cs = [...W().children].filter((c) => c.dataset.columnId); return 12 + cs.indexOf(col) * (cw() + 8); };
   w.Element.prototype.getBoundingClientRect = function () {
+    if (this.id === 'list-sheet') return box(0, 0, 340, 660);
     if (this.id === 'backlog-columns-wrapper') return box(0, 60, 340, 600);
+    if (this.id === 'bl-drop-zones') return this.classList.contains('hidden') ? Z : box(12, 560, 316, 74);
+    if (this.id === 'bl-drop-arq') return box(12, 560, 153, 74);
+    if (this.id === 'bl-drop-exc') return box(175, 560, 153, 74);
     const col = this.closest ? this.closest('#backlog-columns-wrapper > [data-column-id]') : null;
     if (!col) return Z;
-    const left = 10 + [...col.parentNode.children].indexOf(col) * 158 - (col.parentNode.scrollLeft || 0);
-    if (this === col) return box(left, 60, 150, 600);
-    const child = [...col.children].find((ch) => ch === this || ch.contains(this));
-    if (!child || child.classList.contains('zoom-col-head')) return box(left, 60, 150, 40);
+    const left = colX(col) - (W().scrollLeft || 0);
+    if (this === col) return box(left, 60, cw(), 600);
+    if (this.closest('.zoom-col-head')) return box(left, 60, cw(), 40);
+    const cards = col.querySelector('.bl-cards');
+    if (!cards || !cards.contains(this)) return box(left, 600, cw(), 40); // o pé (Adicionar cartão)
+    const child = [...cards.children].find((ch) => ch === this || ch.contains(this));
     let y = 100;
-    for (const ch of col.children) {
+    for (const ch of cards.children) {
       if (ch === child) break;
-      if (ch.classList.contains('zoom-col-head') || ch.classList.contains('bl-src-gone')) continue;
+      if (ch.classList.contains('bl-src-gone')) continue;
       y += 50;
     }
-    return box(left + 6, y, 138, child.classList.contains('bl-src-gone') ? 0 : 44);
+    return box(left + 6, y, cw() - 12, child && child.classList.contains('bl-src-gone') ? 0 : 44);
   };
+  Object.defineProperty(w.HTMLElement.prototype, 'offsetLeft', { configurable: true, get() { return this.parentElement && this.parentElement.id === 'backlog-columns-wrapper' && this.dataset.columnId ? colX(this) : 0; } });
+  Object.defineProperty(w.HTMLElement.prototype, 'offsetWidth', { configurable: true, get() { return this.parentElement && this.parentElement.id === 'backlog-columns-wrapper' && this.dataset.columnId ? cw() : 0; } });
+  const wr = W();
+  let sl = 0;
+  Object.defineProperty(wr, 'scrollLeft', { configurable: true, get: () => sl, set: (v) => { sl = Math.max(0, Math.min(wr.scrollWidth - 340, Number(v) || 0)); } });
+  Object.defineProperty(wr, 'clientWidth', { configurable: true, get: () => 340 });
+  Object.defineProperty(wr, 'scrollWidth', { configurable: true, get: () => { const n = [...wr.children].filter((c) => c.dataset.columnId).length; return Math.max(340, 12 + n * (cw() + 8) + (two() ? 4 : 18)); } });
+  wr.scrollTo = function (o) { this.scrollLeft = o && o.left != null ? o.left : this.scrollLeft; };
 }
 
 (async () => {
@@ -44,72 +64,43 @@ function fakeGeometry(w) {
   const formOpen = () => !$('backlog-form-view').classList.contains('hidden');
   const card = (id) => doc.querySelector(`[data-bl-card="${id}"]`);
   const colEl = (c) => doc.querySelector(`#backlog-columns-wrapper > [data-column-id="${c}"]`);
+  const boxOf = (c) => colEl(c).querySelector('.bl-cards');
   const fire = (target, type, pts) => { const e = new w.Event(type, { bubbles: true, cancelable: true }); e.touches = pts.map(([clientX, clientY]) => ({ clientX, clientY })); target.dispatchEvent(e); return e; };
-  const X = (ci) => 10 + ci * 158 + 75, Y = (k) => 100 + k * 50; // centro da lista ci; topo do k-ésimo cartão
+  const step = () => (W().classList.contains('bl-two') ? 158 : 308);
+  const X = (ci) => 12 + ci * step() + (W().classList.contains('bl-two') ? 75 : 150) - W().scrollLeft, Y = (k) => 100 + k * 50;
+  const L2 = (k) => L(k);
   fakeGeometry(w);
   w.openListSheet(); await sleep(120);
   if (cols.length < 3 || idsOf(cols[0]).length < 5 || idsOf(cols[1]).length < 4) { console.log('backup de teste precisa de 3 listas, com 5+ e 4+ cartões nas duas primeiras'); process.exit(2); }
 
-  console.log('A) Afastar e aproximar:');
-  ok(!W().classList.contains('lists-zoom') && !!$('backlog-zoom-btn') && !!$('backlog-zoom-btn').querySelector('.ph-magnifying-glass-minus'), 'começa no modo normal, com o botão de afastar');
-  const normalHtml = W().innerHTML;
-  w.toggleBacklogZoom(); await sleep(60);
-  const heads = [...W().querySelectorAll('.zoom-col-head')];
-  ok(W().classList.contains('lists-zoom') && L('tb__lista_afastada') === '1' && !!$('backlog-zoom-btn').querySelector('.ph-magnifying-glass-plus'), 'afastar as listas guarda a escolha e a lupa vira "aproximar"');
-  const lvl = () => w.eval('backlogZoomLevel()');
-  const badge = () => { const b = $('backlog-zoom-btn').querySelector('.zoom-badge'); return b ? b.textContent : ''; };
-  ok(lvl() === 2 && badge() === '2' && !W().classList.contains('zoom-15') && !W().classList.contains('zoom-3'), 'sem nível escolhido, afasta no 2 (o afastado de antes) e a lupa mostra "2"');
-  ok(heads.length === cols.length && heads.every((h, i) => h.querySelector('.truncate').textContent === names[i] && h.querySelector('.zoom-col-count').textContent === String(idsOf(cols[i]).length)), 'cada lista ganha um título com o nome e a quantidade de cartões');
-  ok(W().innerHTML === normalHtml, 'os cartões são os mesmos do modo normal (só o visual muda)');
-  card(idsOf(cols[0])[0]).click();
-  ok(formOpen(), 'tocar num cartão continua abrindo ele');
-  w.closeBacklogForm();
-  heads[1].click();
-  ok(w.eval('activeColumnId') === cols[1] && $('backlog-column-title').textContent === names[1] && colEl(cols[1]).classList.contains('zoom-active') && !colEl(cols[0]).classList.contains('zoom-active'), 'tocar no título de uma lista deixa ela ativa');
-  w.openBacklogForm(); $('backlog-input').value = 'Tarefa criada afastado'; w.saveBacklogForm(); await sleep(60);
-  const created = w.eval("backlogDb.find(x => x.title === 'Tarefa criada afastado')");
-  ok(created && created.columnId === cols[1] && W().classList.contains('lists-zoom'), '"+ Nova Tarefa" entra na lista ativa e a tela continua afastada');
-  w.setActiveColumnFromZoom('lista_que_nao_existe');
-  ok(w.eval('activeColumnId') === cols[1], 'lista inexistente é ignorada');
-  ok(!/lista_afastada/.test(JSON.stringify(w.collectFazData())), 'a preferência de tela não entra no backup');
-
-  console.log('\nA2) V40.16.0 — níveis de zoom (1, 1½, 2, 3) e o menu da lupa:');
-  const menu = () => $('backlog-zoom-menu'), menuOpen = () => !menu().classList.contains('hidden');
-  const opt = (n) => menu().querySelector(`[data-zoom="${n}"]`);
-  $('backlog-zoom-btn').click();
-  ok(menuOpen() && $('backlog-zoom-btn').getAttribute('aria-expanded') === 'true' && [...menu().querySelectorAll('[data-zoom]')].map((b) => b.textContent).join() === '1,1½,2,3', 'a lupa abre o menu com 1, 1½, 2 e 3');
-  ok(opt(2).classList.contains('on') && opt(2).getAttribute('aria-checked') === 'true' && menu().querySelectorAll('.on').length === 1, 'o menu marca o nível atual (2)');
-  opt(1.5).click(); await sleep(60);
-  ok(!menuOpen() && lvl() === 1.5 && W().classList.contains('lists-zoom') && W().classList.contains('zoom-15') && L('tb__lista_afastada') === '1' && L('tb__lista_zoom') === '1.5' && badge() === '1½', 'escolher 1½: muda o nível, guarda no aparelho, fecha o menu e a lupa mostra "1½"');
-  ok(W().querySelectorAll('.zoom-col-head').length === cols.length && w.eval('activeColumnId') === cols[1], 'no 1½ continua com o título de cada lista e a mesma lista ativa');
-  ok(W().scrollLeft === 158, 'trocar de nível encosta a lista ativa (a 2ª) na esquerda, pra ela continuar na tela');
-  $('backlog-zoom-btn').click(); opt(3).click(); await sleep(60);
-  ok(lvl() === 3 && W().classList.contains('zoom-3') && !W().classList.contains('zoom-15') && L('tb__lista_zoom') === '3' && badge() === '3', 'escolher 3: três listas por tela');
-  $('backlog-zoom-btn').click();
-  card(idsOf(cols[0])[0]).click();
-  ok(!menuOpen() && !formOpen(), 'com o menu aberto, tocar fora só fecha o menu (não abre o cartão)');
-  $('backlog-zoom-btn').click(); $('backlog-zoom-btn').click();
-  ok(!menuOpen() && $('backlog-zoom-btn').getAttribute('aria-expanded') === 'false', 'tocar na lupa de novo fecha o menu');
-  $('backlog-zoom-btn').click(); opt(3).click(); await sleep(60);
-  ok(!menuOpen() && lvl() === 3, 'escolher o nível que já está só fecha o menu');
-  $('backlog-zoom-btn').click(); opt(1).click(); await sleep(60);
-  ok(!W().classList.contains('lists-zoom') && !W().classList.contains('zoom-3') && L('tb__lista_afastada') === '0' && badge() === '' && !!$('backlog-zoom-btn').querySelector('.ph-magnifying-glass-minus'), 'escolher 1: volta ao modo normal, sem número na lupa');
-  ok(L('tb__lista_zoom') === '3', 'o último nível afastado fica guardado');
-  w.toggleBacklogZoom(); await sleep(60);
-  ok(lvl() === 3 && W().classList.contains('zoom-3'), 'liga/desliga volta pro último nível usado');
-  w.setBacklogZoom(7); w.setBacklogZoom('abc'); w.setBacklogZoom(0); await sleep(40);
-  ok(lvl() === 3 && L('tb__lista_zoom') === '3', 'nível que não existe é ignorado');
-  ok(!/lista_zoom/.test(JSON.stringify(w.collectFazData())), 'o nível também não entra no backup');
-  w.setBacklogZoom(1.5); await sleep(60);
-  const snapG = snapshot(), gsrc = card(idsOf(cols[0])[2]).querySelector('h4');
-  fire(gsrc, 'touchstart', [[X(0), Y(2) + 20]]); await sleep(460);
-  const gh = doc.querySelector('body > .bl-ghost');
-  ok(!!gh && gh.classList.contains('zoom-15') && !gh.classList.contains('zoom-3'), 'no 1½ o cartão que acompanha o dedo tem a mesma letra do nível');
-  fire(gsrc, 'touchend', []); await sleep(40);
-  ok(!doc.querySelector('.bl-ghost') && w.eval('_dragState === null') && snapshot() === snapG, 'soltar sem mexer não muda nada');
-  w.setBacklogZoom(2); await sleep(60);
-  ok(lvl() === 2 && !W().classList.contains('zoom-15') && !W().classList.contains('zoom-3') && badge() === '2', 'de volta ao 2');
-  W().scrollLeft = 0; // a 2ª lista ficou encostada na esquerda; as partes de baixo medem a partir da 1ª
+  console.log('A) 1 ou 2 listas na tela (V40.53.0: o 1½ e o 3 saíram; fica no ⋯ do quadro):');
+  ok(!W().classList.contains('bl-two') && W().querySelectorAll('.bl-col').length === cols.length, 'começa com 1 lista na tela (a beiradinha da próxima)');
+  ok(W().querySelectorAll('.bl-col > .zoom-col-head').length === cols.length && [...W().querySelectorAll('.zoom-col-head .bl-cname')].map((e) => e.textContent).join() === names.join() && W().querySelectorAll('.bl-col > .bl-foot .bl-add').length === cols.length, 'cada lista com o nome e o número em cima e o "+ Adicionar cartão" no fim');
+  w.setBacklogZoom(2); await sleep(30);
+  ok(W().classList.contains('bl-two') && L2('tb__lista_afastada') === '1' && L2('tb__lista_zoom') === '2', '2 listas: guarda a escolha no aparelho');
+  w.setBacklogZoom(1.5); await sleep(30);
+  ok(!W().classList.contains('bl-two') && L2('tb__lista_afastada') === '0' && L2('tb__lista_zoom') === '1', 'o 1½ de antes vira 1');
+  w.setBacklogZoom(3); await sleep(30);
+  ok(W().classList.contains('bl-two') && L2('tb__lista_zoom') === '2', 'o 3 de antes vira 2');
+  w.toggleBacklogZoom(); await sleep(30);
+  ok(!W().classList.contains('bl-two'), 'liga/desliga: 2 → 1');
+  w.openBoardMenu(); await sleep(10);
+  const seg = [...doc.querySelectorAll('#fx-pick-list .fx-seg button')];
+  ok(seg.map((b) => b.textContent).join() === '1,2' && seg[0].getAttribute('aria-checked') === 'true' && seg[1].getAttribute('aria-checked') === 'false', 'o ⋯ do quadro tem "Listas na tela: 1 | 2" (o 1 marcado)');
+  seg[1].click(); await sleep(30);
+  ok(W().classList.contains('bl-two') && $('fx-pick-modal').classList.contains('hidden'), 'tocar no 2: duas listas, e a folha fecha');
+  ok(!/lista_afastada|lista_zoom/.test(JSON.stringify(w.collectFazData())), 'a preferência de tela não entra no backup');
+  // pinça: fechar os dedos = 2 listas; abrir = 1 (uma troca por gesto)
+  const pinca = async (de, para) => { fire(W(), 'touchstart', de); fire(W(), 'touchmove', para); fire(W(), 'touchmove', para.map(([x, y]) => [x + 3, y])); await sleep(30); fire(W(), 'touchend', []); };
+  await pinca([[100, 300], [200, 300]], [[60, 300], [240, 300]]);
+  ok(!W().classList.contains('bl-two'), 'pinça abrindo: 2 → 1');
+  await pinca([[100, 300], [200, 300]], [[60, 300], [240, 300]]);
+  ok(!W().classList.contains('bl-two'), 'no 1, abrir os dedos não faz nada');
+  await pinca([[60, 300], [240, 300]], [[100, 300], [200, 300]]);
+  ok(W().classList.contains('bl-two'), 'pinça fechando: 1 → 2');
+  await pinca([[60, 300], [240, 300]], [[100, 300], [200, 300]]);
+  ok(W().classList.contains('bl-two'), 'no 2, fechar os dedos não faz nada (não dá a volta)');
+  W().scrollLeft = 0;
 
   console.log('\nB) Mover cartão (regra):');
   w.eval(`backlogDb.find(x => x.id === '${idsOf(cols[0])[1]}').color = '#ec4899'; saveBacklog(); renderBacklog();`);
@@ -118,7 +109,7 @@ function fakeGeometry(w) {
   w.moveBacklogCardTo(mv, cols[1], tgt);
   const c1 = idsOf(cols[1]), after0 = item(mv);
   ok(c1.indexOf(mv) === 2 && c1[3] === tgt && !idsOf(cols[0]).includes(mv), 'pra outra lista, antes do cartão escolhido: fica exatamente na frente dele');
-  ok(after0.columnId === cols[1] && after0.color === '#ec4899' && after0.title === before0.title && after0.duration === before0.duration && JSON.stringify(after0.microblocks) === JSON.stringify(before0.microblocks) && after0.tagId === before0.tagId, 'só a lista muda: nome, duração, cor, tag e checklist vão junto');
+  ok(after0.columnId === cols[1] && after0.color === '#ec4899' && after0.title === before0.title && JSON.stringify(after0.microblocks) === JSON.stringify(before0.microblocks) && after0.tagId === before0.tagId, 'só a lista muda: nome, cor, tag e checklist vão junto');
   ok((w.__toasts || []).join() === `Movido pra ${names[1]}!` && JSON.parse(L('tb_backlog_db')).find((x) => x.id === mv).columnId === cols[1], 'avisa "Movido pra …" e grava no aparelho');
   w.moveBacklogCardTo(mv, cols[2], null);
   const c2 = idsOf(cols[2]);
@@ -132,114 +123,106 @@ function fakeGeometry(w) {
   w.moveBacklogCardTo('nao_existe', cols[1], null); w.moveBacklogCardTo(mv, 'col_nao_existe', null); w.moveBacklogCardTo(mv, cols[2], mv);
   ok(snapshot() === snap, 'cartão ou lista inexistente (ou "antes dele mesmo") não muda nada');
 
-  console.log('\nC) Arrastar com o dedo, listas afastadas:');
+  console.log('\nC) Arrastar com o dedo (2 listas na tela):');
   const a0 = idsOf(cols[0]), b0 = idsOf(cols[1]);
-  const src = card(a0[1]).querySelector('h4');
+  const src = card(a0[1]).querySelector('.bl-cn');
   fire(src, 'touchstart', [[X(0), Y(1) + 20]]); await sleep(460);
   ok(!!doc.querySelector('body > .bl-ghost') && card(a0[1]).classList.contains('bl-src') && !doc.querySelector('.zoom-slot'), 'segurar 0,4s: o cartão "sai" e acompanha o dedo; sem mover ainda não abre espaço');
+  ok(!$('bl-drop-zones').classList.contains('hidden') && W().classList.contains('bl-drag'), 'aparecem Arquivar e Excluir embaixo (e o quadro fica sem o encaixe enquanto arrasta)');
   const mvEv = fire(src, 'touchmove', [[X(1), Y(2) + 5]]);
   const slot = doc.querySelector('.zoom-slot');
-  ok(mvEv.defaultPrevented && !!slot && slot.parentNode === colEl(cols[1]) && slot.nextElementSibling === card(b0[2]) && card(a0[1]).classList.contains('bl-src-gone'), 'levar pra outra lista abre o espaço antes do cartão sob o dedo; o original some da lista de origem');
-  ok(doc.querySelector('.bl-ghost').style.left !== '' && !doc.querySelector('.bl-ghost').hasAttribute('data-bl-card') && !doc.querySelector('.bl-ghost').hasAttribute('onclick'), 'o cartão flutuante é só visual (não é clicável nem conta como cartão)');
-  fire(src, 'touchmove', [[X(1), Y(40)]]);
-  ok(doc.querySelector('.zoom-slot').parentNode === colEl(cols[1]) && colEl(cols[1]).lastElementChild === doc.querySelector('.zoom-slot'), 'abaixo do último cartão: espaço no fim da lista');
+  ok(mvEv.defaultPrevented && !!slot && slot.parentNode === boxOf(cols[1]) && slot.nextElementSibling === card(b0[2]) && card(a0[1]).classList.contains('bl-src-gone'), 'levar pra outra lista abre o espaço antes do cartão sob o dedo; o original some da lista de origem');
+  ok(doc.querySelector('.bl-ghost').style.left !== '' && !doc.querySelector('.bl-ghost').hasAttribute('data-bl-card') && !doc.querySelector('.bl-ghost [onclick]') && doc.querySelector('.bl-ghost').classList.contains('bl-ghost-two'), 'o cartão flutuante é só visual (não é clicável nem conta como cartão; letra das 2 listas)');
+  fire(src, 'touchmove', [[X(1), 548]]); // (acima de Arquivar e Excluir, que começam em 560)
+  ok(doc.querySelector('.zoom-slot').parentNode === boxOf(cols[1]) && boxOf(cols[1]).lastElementChild === doc.querySelector('.zoom-slot'), 'abaixo do último cartão: espaço no fim da lista');
   fire(src, 'touchmove', [[X(0), Y(1) + 20]]);
   ok(!doc.querySelector('.zoom-slot') && !card(a0[1]).classList.contains('bl-src-gone'), 'voltar pro lugar de origem fecha o espaço e o cartão reaparece');
   fire(src, 'touchmove', [[X(1), Y(2) + 5]]);
   w.__toasts = [];
   fire(src, 'touchend', []); await sleep(40);
   const b1 = idsOf(cols[1]);
-  ok(b1.indexOf(a0[1]) === 2 && b1[3] === b0[2] && !doc.querySelector('.bl-ghost') && !doc.querySelector('.zoom-slot') && w.eval('_dragState === null'), 'soltar: o cartão cai exatamente onde o espaço estava e a tela fica limpa');
+  ok(b1.indexOf(a0[1]) === 2 && b1[3] === b0[2] && !doc.querySelector('.bl-ghost') && !doc.querySelector('.zoom-slot') && w.eval('_dragState === null') && $('bl-drop-zones').classList.contains('hidden') && !W().classList.contains('bl-drag'), 'soltar: o cartão cai exatamente onde o espaço estava e a tela fica limpa');
   ok((w.__toasts || []).join() === `Movido pra ${names[1]}!`, 'aviso "Movido pra …"');
   card(a0[1]).click();
   ok(!formOpen(), 'o clique que sobra do arrasto não abre o cartão');
   card(a0[1]).click();
   ok(formOpen(), 'o toque seguinte abre normalmente');
   w.closeBacklogForm(); await sleep(40);
-
   const snapC = snapshot(), a1 = idsOf(cols[0]);
-  const src2 = card(a1[0]).querySelector('h4');
+  const src2 = card(a1[0]).querySelector('.bl-cn');
   fire(src2, 'touchstart', [[X(0), Y(0) + 20]]); await sleep(460);
   fire(src2, 'touchmove', [[X(1), Y(1) + 5]]);
   const hadSlot = !!doc.querySelector('.zoom-slot');
   fire(src2, 'touchcancel', []); await sleep(40);
-  ok(hadSlot && snapshot() === snapC && !doc.querySelector('.bl-ghost') && !doc.querySelector('.zoom-slot') && !doc.querySelector('.bl-src, .bl-src-gone'), 'toque cancelado pelo sistema não move nada e limpa a tela');
-
+  ok(hadSlot && snapshot() === snapC && !doc.querySelector('.bl-ghost') && !doc.querySelector('.zoom-slot') && !doc.querySelector('.bl-src, .bl-src-gone') && $('bl-drop-zones').classList.contains('hidden'), 'toque cancelado pelo sistema não move nada e limpa a tela');
   fire(src2, 'touchstart', [[X(0), Y(0) + 20]]); await sleep(460);
   fire(src2, 'touchmove', [[X(1), Y(1) + 5]]);
   w.renderBacklog(); await sleep(80);
-  ok(!doc.querySelector('.bl-ghost') && w.eval('_dragState === null') && snapshot() === snapC, 'se a tela for redesenhada no meio do arrasto, ele é encerrado sem mover nada (nada fica "preso")');
-
-  const src3 = card(a1[0]).querySelector('h4');
+  ok(!doc.querySelector('.bl-ghost') && w.eval('_dragState === null') && snapshot() === snapC && $('bl-drop-zones').classList.contains('hidden'), 'se a tela for redesenhada no meio do arrasto, ele é encerrado sem mover nada (nada fica "preso")');
+  const src3 = card(a1[0]).querySelector('.bl-cn');
   fire(src3, 'touchstart', [[X(0), Y(0) + 20]]); await sleep(120);
   fire(src3, 'touchmove', [[X(0) + 30, Y(0) + 20]]); await sleep(420);
   ok(!doc.querySelector('.bl-ghost') && w.eval('_dragState === null'), 'mexer o dedo antes de 0,4s é rolagem comum: não começa arrasto');
   fire(src3, 'touchend', []);
+  const hand = card(a1[0]).querySelector('.bl-hand');
+  fire(hand, 'touchstart', [[X(0), Y(0) + 20]]); await sleep(460);
+  ok(w.eval('_dragState === null') && !doc.querySelector('.bl-ghost'), 'segurar a mãozinha não arrasta (ela só agenda)');
+  fire(hand, 'touchend', []);
 
-  console.log('\nD) Pinça com dois dedos (V40.16.0: um nível por gesto):');
-  const abre = async () => { fire(W(), 'touchstart', [[100, 300], [200, 300]]); fire(W(), 'touchmove', [[60, 300], [240, 300]]); await sleep(40); fire(W(), 'touchend', []); };
-  const fecha = async () => { fire(W(), 'touchstart', [[60, 300], [240, 300]]); fire(W(), 'touchmove', [[120, 300], [180, 300]]); await sleep(40); fire(W(), 'touchend', []); };
-  ok(lvl() === 2, 'começa no 2');
-  fire(W(), 'touchstart', [[100, 300], [200, 300]]);
-  fire(W(), 'touchmove', [[60, 300], [240, 300]]); await sleep(40);
-  ok(lvl() === 1.5 && W().classList.contains('zoom-15') && L('tb__lista_zoom') === '1.5', 'abrir os dedos aproxima um nível (2 → 1½)');
-  fire(W(), 'touchmove', [[20, 300], [280, 300]]); await sleep(40);
-  fire(W(), 'touchmove', [[130, 300], [170, 300]]); await sleep(40);
-  ok(lvl() === 1.5, 'uma troca por gesto: continuar mexendo os dedos não pula nem fica alternando');
-  fire(W(), 'touchend', []);
-  await abre();
-  ok(!W().classList.contains('lists-zoom') && L('tb__lista_afastada') === '0', 'outra pinça abrindo: 1½ → normal (uma lista por vez)');
-  await abre();
-  ok(!W().classList.contains('lists-zoom') && lvl() === 1, 'no normal, abrir os dedos não faz nada (não dá a volta)');
-  fire(W(), 'touchstart', [[60, 300], [240, 300]]);
-  fire(W(), 'touchmove', [[80, 300], [220, 300]]);
-  ok(!W().classList.contains('lists-zoom'), 'pinça pequena (menos de 25%) não faz nada');
-  fire(W(), 'touchmove', [[120, 300], [180, 300]]); await sleep(40);
-  ok(W().classList.contains('lists-zoom') && lvl() === 1.5 && L('tb__lista_afastada') === '1', 'fechar os dedos afasta um nível (normal → 1½)');
-  fire(W(), 'touchend', []);
-  await fecha();
-  ok(lvl() === 2 && L('tb__lista_zoom') === '2', 'fechar de novo: 1½ → 2');
-  await fecha();
-  ok(lvl() === 3 && W().classList.contains('zoom-3') && L('tb__lista_zoom') === '3', 'e de novo: 2 → 3');
-  await fecha();
-  ok(lvl() === 3, 'no 3, fechar os dedos não faz nada (não dá a volta)');
-  $('backlog-zoom-btn').click(); await sleep(20);
-  fire(W(), 'touchstart', [[100, 300], [200, 300]]); fire(W(), 'touchmove', [[60, 300], [240, 300]]); await sleep(40); fire(W(), 'touchend', []);
-  ok(lvl() === 2 && menu().classList.contains('hidden'), 'pinça com o menu aberto: muda o nível e fecha o menu');
-  await fecha();
-  ok(lvl() === 3, 'volta pro 3');
-  const h4 = card(idsOf(cols[0])[0]).querySelector('h4');
-  fire(h4, 'touchstart', [[X(0), Y(0) + 20]]);
-  fire(h4, 'touchstart', [[X(0), Y(0) + 20], [X(1), Y(0) + 20]]); await sleep(460);
-  ok(!doc.querySelector('.bl-ghost') && w.eval('_dragState === null'), 'segundo dedo na tela cancela o arrasto que ia começar');
-  fire(h4, 'touchend', []);
-
-  console.log('\nE) Modo normal continua como era:');
-  w.toggleBacklogZoom(); await sleep(60);
-  const n0 = idsOf(cols[0]);
-  const s4 = card(n0[0]).querySelector('h4');
+  console.log('\nD) Arquivar e Excluir (embaixo):');
+  const a2 = idsOf(cols[0]), nArq = w.eval('archiveDb.length');
+  let s4 = card(a2[0]).querySelector('.bl-cn');
   fire(s4, 'touchstart', [[X(0), Y(0) + 20]]); await sleep(460);
-  fire(s4, 'touchmove', [[X(0), Y(2) + 20]]);
-  ok(!doc.querySelector('.bl-ghost') && !doc.querySelector('.zoom-slot') && card(n0[2]).classList.contains('ring-2') && card(n0[0]).classList.contains('opacity-60'), 'arrasto dentro da lista: destaca o cartão alvo, sem cartão flutuante');
-  fire(s4, 'touchmove', [[X(1), Y(1) + 20]]);
-  ok(card(n0[1]).classList.contains('ring-2') && !card(n0[2]).classList.contains('ring-2'), 'no modo normal o dedo nunca "troca de lista" (só a posição vertical conta)');
-  fire(s4, 'touchmove', [[X(0), Y(2) + 20]]);
+  fire(s4, 'touchmove', [[60, 600]]);
+  ok($('bl-drop-arq').classList.contains('over') && !$('bl-drop-exc').classList.contains('over') && !doc.querySelector('.zoom-slot') && card(a2[0]).classList.contains('bl-src-gone'), 'em cima de Arquivar: ele acende e nenhuma lista recebe');
+  fire(s4, 'touchmove', [[280, 590]]);
+  ok($('bl-drop-exc').classList.contains('over') && !$('bl-drop-arq').classList.contains('over'), 'em cima de Excluir: só ele acende');
+  fire(s4, 'touchmove', [[60, 600]]);
   fire(s4, 'touchend', []); await sleep(40);
-  const n1 = idsOf(cols[0]);
-  ok(n1.indexOf(n0[0]) === 2 && n1.length === n0.length && n1.slice(0, 2).join() === n0.slice(1, 3).join(), 'soltar reordena como sempre (1º cartão vai pra 3ª posição)');
-  const snapN = snapshot(), s5 = card(n1[0]).querySelector('h4');
-  fire(s5, 'touchstart', [[X(0), Y(0) + 20]]); await sleep(460);
-  fire(s5, 'touchmove', [[X(0), Y(2) + 20]]);
-  fire(s5, 'touchcancel', []); await sleep(40);
-  ok(snapshot() === snapN && !doc.querySelector('[data-bl-card].ring-2') && !doc.querySelector('[data-bl-card].opacity-60'), 'toque cancelado também não reordena no modo normal');
+  ok(!idsOf(cols[0]).includes(a2[0]) && w.eval('archiveDb.length') === nArq + 1 && w.eval(`archiveDb[0].item.id === '${a2[0]}'`) && $('bl-drop-zones').classList.contains('hidden'), 'soltou em Arquivar: a tarefa foi pros Arquivados e os campos somem');
+  s4 = card(a2[1]).querySelector('.bl-cn');
+  fire(s4, 'touchstart', [[X(0), Y(0) + 20]]); await sleep(460);
+  fire(s4, 'touchmove', [[280, 600]]);
+  fire(s4, 'touchend', []); await sleep(40);
+  ok(!w.eval(`backlogDb.some(x => x.id === '${a2[1]}')`) && w.eval('archiveDb.length') === nArq + 1, 'soltou em Excluir: apagada na hora (não vai pros Arquivados)');
+  await sleep(20);
+  ok(w.eval('(undoStack[undoStack.length - 1] || {}).label') === 'Tarefa excluída', 'o Desfazer diz "Tarefa excluída"');
+  w.fazUndo(); await sleep(40);
+  ok(idsOf(cols[0]).includes(a2[1]), 'Desfazer traz de volta');
+  s4 = card(a2[2]).querySelector('.bl-cn');
+  fire(s4, 'touchstart', [[X(0), Y(0) + 20]]); await sleep(460);
+  fire(s4, 'touchmove', [[280, 600]]);
+  fire(s4, 'touchmove', [[X(1), Y(1)]]);
+  ok(!$('bl-drop-exc').classList.contains('over') && !!doc.querySelector('.zoom-slot'), 'saiu de cima de Excluir pra uma lista: apaga o destaque e o espaço volta');
+  fire(s4, 'touchcancel', []); await sleep(30);
+
+  console.log('\nE) A beirada (o conserto da foto: o quadro andava sozinho na hora e o cartão caía 2 ou 3 listas pra frente):');
+  w.setBacklogZoom(1); await sleep(30);
+  W().scrollLeft = 0; w.renderBacklog(); await sleep(30);
+  const a3 = idsOf(cols[0]), s5 = card(a3[0]).querySelector('.bl-cn');
+  fire(s5, 'touchstart', [[X(0) + 120, Y(0) + 20]]); await sleep(460);
+  await sleep(600);
+  ok(W().scrollLeft === 0, 'segurou o cartão perto da borda direita, sem mexer: o quadro não anda (o dedo ainda não saiu do lugar)');
+  fire(s5, 'touchmove', [[330, Y(1)]]); await sleep(250);
+  ok(W().scrollLeft === 0 && !$('bl-edge').classList.contains('hidden'), 'dedo na beirada da direita: a faixa aparece, mas o quadro espera um instante');
+  ok(w.eval('_dragState.overColEl.dataset.columnId') === cols[1], '...e o alvo já é a lista da beiradinha (a próxima), não a de 2 ou 3 pra frente');
+  await sleep(400);
+  ok(W().scrollLeft === 308, `parado lá (0,45 s): o quadro anda UMA lista (${W().scrollLeft}px)`);
+  await sleep(450);
+  ok(W().scrollLeft === 308, 'e não sai correndo: a próxima só depois de mais um tempo parado');
+  fire(s5, 'touchmove', [[150, Y(1)]]); await sleep(30);
+  ok($('bl-edge').classList.contains('hidden') && w.eval('_dragState.overColEl.dataset.columnId') === cols[1], 'saiu da beirada: a faixa some e o alvo é a lista que está na tela');
+  fire(s5, 'touchend', []); await sleep(40);
+  ok(idsOf(cols[1]).includes(a3[0]), 'soltou: o cartão foi pra 2ª lista');
+  ok(w.eval('blStep()') === 308, '(o quadro anda a largura de uma lista mais o vão)');
 
   console.log('\nF) Sincronização do movimento:');
   w.openConfigSheet(); w.openConfigSync(); await waitFor(() => server.createClientCalls === 1);
   $('sync-email').value = 'j@t.com'; $('sync-password').value = 'senha123'; await w.fazSyncLogin(); await waitFor(() => !!L('tb__sync'));
   const syncDone = async () => { const st = L('tb__sync'); w.fazSyncNow(); await waitFor(() => L('tb__sync') !== st); };
   await syncDone(); await sleep(200);
-  w.toggleBacklogZoom(); await sleep(60);
-  const m0 = idsOf(cols[0])[3], dest = idsOf(cols[1])[1], rowBefore = { ...server.get('tarefas', UID, m0) };
+  w.setBacklogZoom(2); await sleep(60);
+  const m0 = idsOf(cols[0])[2], dest = idsOf(cols[1])[1], rowBefore = { ...server.get('tarefas', UID, m0) };
   server.log.length = 0;
   w.moveBacklogCardTo(m0, cols[1], dest);
   await waitFor(() => server.log.some((l) => l.op === 'upsert' && l.t === 'tarefas'), 9000); await sleep(300);
@@ -248,27 +231,25 @@ function fakeGeometry(w) {
   ok(ups.length === 1 && ups[0].t === 'tarefas' && ups[0].n === 1 && ups[0].ids[0] === m0, 'mover um cartão sobe 1 linha só pra nuvem (o próprio cartão)');
   ok(rowAfter.column_id === cols[1] && rowAfter.position < rowDest.position && (!prevId || server.get('tarefas', UID, prevId).position < rowAfter.position) && rowAfter.title === rowBefore.title, 'na nuvem: lista nova e posição entre os dois vizinhos');
   server.patch('tarefas', UID, m0, { column_id: cols[0], position: server.get('tarefas', UID, idsOf(cols[0])[0]).position - 1 });
-  await syncDone(); // o celular não escuta em tempo real: sincroniza ao abrir, ao mexer e a cada minuto
-  ok(idsOf(cols[0])[0] === m0 && W().classList.contains('lists-zoom') && card(m0).closest('[data-column-id]').dataset.columnId === cols[0], 'movimento feito no PC chega no celular (e a tela continua afastada)');
-  ok(!/afastada|lista_zoom/.test(JSON.stringify([...server.users.values()].map((u) => u.meta))) && !/afastada|lista_zoom/.test(L('tb__sync')), 'a preferência de tela (e o nível) não vai pra nuvem');
+  await syncDone();
+  ok(idsOf(cols[0])[0] === m0 && W().classList.contains('bl-two') && card(m0).closest('[data-column-id]').dataset.columnId === cols[0], 'movimento feito no PC chega no celular (e continua com 2 listas na tela)');
+  ok(!/afastada|lista_zoom/.test(JSON.stringify([...server.users.values()].map((u) => u.meta))) && !/afastada|lista_zoom/.test(L('tb__sync')), 'a preferência de tela não vai pra nuvem');
 
-  console.log('\nG) Abrir o app já afastado:');
-  const B = await boot(REPO, { ...backup.data, tb__lista_afastada: '1' });
-  B.w.openListSheet(); await sleep(120);
-  const bw = B.$('backlog-columns-wrapper'), bBadge = B.$('backlog-zoom-btn').querySelector('.zoom-badge');
-  ok(bw.classList.contains('lists-zoom') && !!B.$('backlog-zoom-btn').querySelector('.ph-magnifying-glass-plus') && bw.querySelectorAll('.zoom-col-head').length === cols.length, 'a escolha guardada vale desde o primeiro desenho');
-  ok(!bw.classList.contains('zoom-15') && !bw.classList.contains('zoom-3') && !!bBadge && bBadge.textContent === '2' && B.L('tb__lista_zoom') === null, 'quem vem da versão antiga (afastado, sem nível) abre no 2, igual era, sem gravar nada');
-  ok(B.L('tb_backlog_db') === backup.data.tb_backlog_db && B.L('tb_backlog_columns') === backup.data.tb_backlog_columns, 'abrir afastado não mexe nos dados');
-  const abrirCom = async (pref) => { const R = await boot(REPO, { ...backup.data, ...pref }); R.w.openListSheet(); await sleep(120); const wr = R.$('backlog-columns-wrapper'); const out = { zoom: wr.classList.contains('lists-zoom'), z15: wr.classList.contains('zoom-15'), z3: wr.classList.contains('zoom-3'), errs: R.errors.length }; try { R.w.close(); } catch (e) {} return out; };
+  console.log('\nG) Abrir o app com a escolha de antes:');
+  const abrirCom = async (pref) => { const R = await boot(REPO, { ...backup.data, ...pref }); R.w.openListSheet(); await sleep(120); const wr = R.$('backlog-columns-wrapper'); const out = { two: wr.classList.contains('bl-two'), heads: wr.querySelectorAll('.zoom-col-head').length, errs: R.errors.length, dados: R.L('tb_backlog_db') === backup.data.tb_backlog_db }; try { R.w.close(); } catch (e) {} return out; };
+  const g0 = await abrirCom({ tb__lista_afastada: '1' });
+  ok(g0.two && g0.heads === cols.length && g0.dados && !g0.errs, 'afastado da versão antiga (sem nível): abre com 2 listas, sem mexer nos dados');
   const g15 = await abrirCom({ tb__lista_afastada: '1', tb__lista_zoom: '1.5' });
-  ok(g15.zoom && g15.z15 && !g15.z3 && !g15.errs, 'nível 1½ guardado: abre no 1½');
+  ok(!g15.two && !g15.errs, 'estava no 1½: abre com 1 lista (a beiradinha)');
+  const g3 = await abrirCom({ tb__lista_afastada: '1', tb__lista_zoom: '3' });
+  ok(g3.two && !g3.errs, 'estava no 3: abre com 2');
   const gLixo = await abrirCom({ tb__lista_afastada: '1', tb__lista_zoom: 'lixo' });
-  ok(gLixo.zoom && !gLixo.z15 && !gLixo.z3 && !gLixo.errs, 'nível estragado no aparelho: abre no 2, sem erro');
+  ok(gLixo.two && !gLixo.errs, 'nível estragado no aparelho: 2, sem erro');
   const gNorm = await abrirCom({ tb__lista_afastada: '0', tb__lista_zoom: '3' });
-  ok(!gNorm.zoom && !gNorm.z3 && !gNorm.errs, 'nível guardado mas no modo normal: abre normal');
+  ok(!gNorm.two && !gNorm.errs, 'guardado como "normal": 1 lista');
 
-  const errs = [...A.errors, ...B.errors];
+  const errs = [...A.errors];
   console.log(`\n==== RESULTADO: ${pass} passaram, ${fail} falharam ====` + (errs.length ? '\nERROS DE PÁGINA: ' + errs.slice(0, 3).join(' | ').slice(0, 600) : ''));
-  try { w.close(); B.w.close(); } catch (e) {}
+  try { w.close(); } catch (e) {}
   process.exit(fail || errs.length ? 1 : 0);
 })().catch((e) => { console.error('ERRO', e); process.exit(2); });

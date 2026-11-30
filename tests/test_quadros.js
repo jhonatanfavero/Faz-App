@@ -145,7 +145,7 @@ const AUTH = 'sb-zlwocojndrjnuvoowzzu-auth-token';
   EB('saveBacklogForm()');
   EB(`activeColumnId = '${AL}'; openBacklogForm(); document.getElementById('backlog-input').value = 'Criada por ela'; saveBacklogForm();`);
   EB(`requestDeleteBacklog('${t1.id}'); confirmDeleteBacklog();`);
-  EB(`_moveCardPendingId = '${t2.id}'; confirmMoveCard('col_geral');`);
+  EB(`openBacklogForm('${t2.id}'); blPickList(); document.querySelector('#fx-pick-list [data-fx-k="col_geral"]').click(); saveBacklogForm();`); // V40.53.0: o Mover saiu; a Lista da Ficha
   const minha = EB(`backlogDb.find(t => t.id === 'bl_dela_1')`), minhaId = minha && minha.id;
   ok(!!minha && !!server.get('tarefas', MEMBRO, minhaId), '(ela tem uma tarefa na lista dela, já na nuvem dela)');
   EB(`moveBacklogCardTo('${minhaId}', '${AL}', null)`);
@@ -268,7 +268,7 @@ const AUTH = 'sb-zlwocojndrjnuvoowzzu-auth-token';
   A.w.closeAllSheets();
   EA(`activeColumnId = '${DELTA}'; renderBacklog(); openColumnMenuFromHeader();`);
   ok(!A.$('column-menu-shared').classList.contains('hidden') && /Compartilhada com o quadro Empresa/.test(A.$('column-menu-shared-txt').textContent) && !A.$('column-menu-share-btn').classList.contains('hidden') && !A.$('column-menu-board-btn').classList.contains('hidden'), 'menu da sua lista compartilhada: diz com quem e deixa mudar');
-  ok(!A.$('backlog-column-shared').classList.contains('hidden'), 'e a lista tem o ícone de compartilhada');
+  ok(!!A.w.document.querySelector(`[data-column-id="${DELTA}"] .zoom-col-head .bl-csh`), 'e a lista tem o ícone de compartilhada');
   EA(`closeColumnMenu()`);
   // no celular dela: a lista de outra pessoa não se renomeia nem se apaga; diz de quem é
   EB(`activeColumnId = '${AL3}'; renderBacklog(); openColumnMenuFromHeader();`);
@@ -276,7 +276,8 @@ const AUTH = 'sb-zlwocojndrjnuvoowzzu-auth-token';
   EB(`closeColumnMenu()`);
   EB(`openDeleteColumn(); openRenameColumn();`);
   ok(B.$('column-delete-modal').classList.contains('hidden') && B.$('column-name-modal').classList.contains('hidden') && (B.w.__toasts || []).some((m) => /Só quem é dono da lista pode/.test(m)), 'nem pelo atalho: só quem é dono');
-  ok(B.$('backlog-column-title').textContent === 'DELTA' && !B.$('backlog-column-shared').classList.contains('hidden') && /dono@teste\.com/.test(B.$('backlog-column-shared').title), 'cabeçalho: nome + ícone de compartilhada (de quem é)');
+  const hB = B.w.document.querySelector(`[data-column-id="${AL3}"] .zoom-col-head`);
+  ok(hB && hB.querySelector('.bl-cname').textContent === 'DELTA' && hB.querySelector('.bl-csh') && /dono@teste\.com/.test(hB.querySelector('.bl-csh').title), 'o nome da lista + o ícone de compartilhada (de quem é)');
   // compartilhar uma lista dela pela janelinha
   EB(`backlogColumnsDb.push({ id: 'col_dela2', name: 'FEIRA', isDefault: false, createdAt: Date.now() }); saveBacklogColumns(); activeColumnId = 'col_dela2'; renderBacklog(); openColumnMenuFromHeader();`);
   ok(!B.$('column-menu-share-btn').classList.contains('hidden') && B.$('column-menu-shared').classList.contains('hidden'), 'lista dela, ainda não compartilhada: botão "Compartilhar com um quadro"');

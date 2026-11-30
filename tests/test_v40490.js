@@ -102,8 +102,11 @@ const EU = 'aaaaaaaa-1111-4111-8111-111111111111', ELA = 'bbbbbbbb-2222-4222-822
   const QD = { id: '11111111-aaaa-4aaa-8aaa-aaaaaaaaaaaa', nome: 'Casa', dono: EU, souDono: true, membros: [{ membro: EU, email: 'voce@email.com', papel: 'dono', eu: true }, { membro: ELA, email: 'ela@email.com', papel: 'membro', eu: false }], listas: [] };
   ev(`window.__qdReal = window.fazQuadros; window.fazQuadros = Object.assign({}, window.__qdReal, { estado: () => ({ configurado: true, logado: true, off: false, uid: '${EU}', email: 'voce@email.com', quadros: [${JSON.stringify(QD)}], carregado: true }), atualizar: () => Promise.resolve({ ok: true }) });`);
   ev(`closeAllSheets(); openListSheet(); switchListTab('backlog'); blSetBoard('${QD.id}');`); await sleep(30);
-  const share = d.querySelector('#qb-tabs .qb-opt');
-  ok(!!share && !!share.querySelector('.ph-share-network') && /Compartilhar/.test(share.getAttribute('title')) && /Compartilhar o quadro Casa/.test(share.getAttribute('aria-label')), 'a aba aberta tem o botão de compartilhar (era o ⋯)');
+  // V40.53.0: as abas saíram; o "Compartilhar o quadro" fica no ⋯ do quadro (o ⋯ do topo)
+  ev(`blOpenBoard('${QD.id}')`); await sleep(20);
+  $('board-more-btn').click(); await sleep(20);
+  const share = d.querySelector('#fx-pick-list [data-fx-k="quadro"]');
+  ok(!!share && /Compartilhar o quadro/.test(share.textContent) && share.querySelector('.ph-share-network'), 'o ⋯ do quadro tem o "Compartilhar o quadro" (era o botão da aba)');
   share.click(); await sleep(30);
   ok(!hidden('board-modal') && !$('list-sheet').classList.contains('translate-y-full') && $('config-sheet').classList.contains('translate-y-full'), 'abre a janelinha do quadro ali mesmo, por cima das listas (não vai pra Config)');
   ok(T($('qd-d-name')) === 'Casa' && /2 pessoas · 0 listas · você criou/.test(T($('qd-d-sub'))) && !hidden('qd-d-rename') && !hidden('qd-d-add') && !hidden('qd-d-delete') && hidden('qd-d-leave'), 'o nome com o lápis, as pessoas, o "Pôr" e o Apagar (você criou)');

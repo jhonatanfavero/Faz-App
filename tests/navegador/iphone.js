@@ -155,7 +155,13 @@ const IPHONES = [
                 let sc = null;
                 for (let p = el.parentElement; p; p = p.parentElement) { const ps = getComputedStyle(p); if (/(auto|scroll)/.test(ps.overflowY) && p.scrollHeight > p.clientHeight + 2) { sc = p; break; } }
                 const debaixoDoRodape = !!(hit && sc && !sc.contains(hit) && sc.scrollTop < sc.scrollHeight - sc.clientHeight - 2 && hit.getBoundingClientRect().top >= sc.getBoundingClientRect().top + sc.clientHeight / 2);
-                if (hit && !porCimaDeProposito && !debaixoDoRodape && !(hit === el || el.contains(hit) || hit.contains(el) || hit.closest('label') === el.closest('label') && el.closest('label')))
+                // V40.53.0: cada lista do quadro rola por baixo do próprio nome (grudado em cima) e do "Adicionar cartão"
+                // (grudado embaixo), como no Trello: o cartão sai de baixo deles rolando a lista pro lado que falta
+                let grudado = null;
+                if (hit && sc && sc.contains(hit) && !hit.contains(el)) for (let p = hit; p && p !== sc; p = p.parentElement) if (getComputedStyle(p).position === 'sticky') { grudado = p; break; }
+                const debaixoDoGrudado = !!grudado && (grudado.getBoundingClientRect().top >= sc.getBoundingClientRect().top + sc.clientHeight / 2
+                    ? sc.scrollTop < sc.scrollHeight - sc.clientHeight - 2 : sc.scrollTop > 2);
+                if (hit && !porCimaDeProposito && !debaixoDoRodape && !debaixoDoGrudado && !(hit === el || el.contains(hit) || hit.contains(el) || hit.closest('label') === el.closest('label') && el.closest('label')))
                     out.push({ tipo: 'coberto por ' + name(hit), quem, rect });
             });
             if (raiz === null) { // o nome do dia no topo da agenda não pode ficar cortado
@@ -208,6 +214,11 @@ const IPHONES = [
         ['Lista: Assistente', "openListSheet(); switchListTab('assistant');", '#list-sheet'],
         ['Lista: Listas', "switchListTab('backlog');", '#list-sheet'],
         ['Lista: Listas (fim)', '', '#list-sheet', { fim: true }],
+        // V40.53.0: o quadro no jeito do Trello: o ⋯ do quadro, 2 listas na tela, o Adicionar cartão aberto e a lista dos quadros
+        ['Lista: o ⋯ do quadro', 'openBoardMenu();', '#fx-pick-modal', { depois: 'fxPickClose();' }],
+        ['Lista: 2 listas na tela', 'setBacklogZoom(2);', '#list-sheet', { fim: true, depois: 'setBacklogZoom(1);' }],
+        ['Lista: Adicionar cartão', 'blAddOpen(activeColumnId);', '#list-sheet', { fim: true, depois: 'blAddClose();' }],
+        ['Lista: Quadros', 'blShowBoards();', '#list-sheet'],
         ['Lista: nova tarefa', 'openBacklogForm();', '#list-sheet', { fim: true }],
         ['Lista: busca', "closeAllSheets(); openListSheet(); switchListTab('backlog'); openBacklogSearch(); document.getElementById('bl-search-input').value = 'tarefa 1'; backlogSearchApply();", '#list-sheet', { espera: 500, depois: 'closeBacklogSearch(); closeAllSheets();' }], // V40.39.0: o campo, os números no lugar das bolinhas
         ['Lista: Rotinas', "closeAllSheets(); openListSheet(); switchListTab('routines');", '#list-sheet', { fim: true }],

@@ -102,7 +102,7 @@ const dia = (goalId, date, amount, target) => ({ id: M.dayId(goalId, date), goal
   ok(![...d.querySelectorAll('#bottom-sheet button')].some((b) => /Metas/.test(b.textContent)) && typeof w.comingSoonMetas === 'undefined', 'o botão + não tem mais o chip "Metas (em breve)" (V40.22.0)');
   w.openListSheet();
   w.switchListTab('goals');
-  ok(!$('view-goals').classList.contains('hidden') && $('view-backlog').classList.contains('hidden') && $('btn-list-goals').className.includes('bg-white') && $('btn-list-goals').className.includes('w-9'), 'a pílula do alvo (última, só o ícone) abre as Metas');
+  ok(!$('view-goals').classList.contains('hidden') && $('view-backlog').classList.contains('hidden') && $('list-title').textContent === 'Metas', 'abre as Metas (V40.53.0: o topo diz "Metas"; as pílulas saíram)');
   // V40.23.0: uma lista só, com um título por categoria (sem pílulas nem colunas)
   const secs = () => [...d.querySelectorAll('#goals-container .goal-section')].map((s) => s.querySelector('h3').textContent + s.querySelector('h3 + span').textContent);
   const secOf = (id) => d.querySelector('#goals-container .goal-section[data-goal-list="' + id + '"]');

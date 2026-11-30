@@ -3899,6 +3899,7 @@ window.openSheet = (keep) => {
 window.openListSheet = () => {
     hubVia = false; // V40.48.0: aberta por dentro do app (agendar, voltar pra lista...): o voltar fecha
     clearFilters();
+    blView = 'board'; // V40.53.0: direto no quadro da lista (o ← dele leva pra lista dos quadros)
     switchListTab('backlog');
     overlay.classList.remove('opacity-0', 'pointer-events-none');
     listSheet.classList.remove('translate-y-full');
@@ -3918,7 +3919,7 @@ window.openListSheet = () => {
 //
 // Qual é a tela de cima sai do próprio HTML, na hora (não há lista de telas pra manter em dia):
 //   1. janelinhas abertas: [id$="-modal"] sem .hidden (a última no HTML fica por cima);
-//   2. telas abertas: [id$="-sheet"] sem .translate-y-full (idem); dentro dela, o menu do zoom aberto;
+//   2. telas abertas: [id$="-sheet"] sem .translate-y-full (idem);
 //   3. a faixa da tarefa na mão (#floating-task) e a busca (#search-bar-row);
 //   4. a volta pros dias lado a lado (tlBack, V40.26.0).
 // E o voltar TOCA no botão de voltar/fechar que essa tela mostra, marcado com data-voltar no index.html (a seta de
@@ -3965,10 +3966,7 @@ function navTop() {
     const m = navOpenModals();
     if (m.length) return { kind: 'modal', el: m[m.length - 1] };
     const s = navOpenSheets();
-    if (s.length) {
-        const top = s[s.length - 1], menu = top.querySelector('.zoom-menu:not(.hidden)');
-        return menu ? { kind: 'menu', el: menu } : { kind: 'sheet', el: top };
-    }
+    if (s.length) return { kind: 'sheet', el: s[s.length - 1] };
     const ft = document.getElementById('floating-task');
     if (pendingIntent || (ft && !ft.classList.contains('hidden'))) return { kind: 'hand', el: ft };
     const sr = document.getElementById('search-bar-row');
@@ -3981,7 +3979,6 @@ function navBack() {
     const top = navTop();
     if (!top) return false;
     if (top.kind === 'days') { tlBackToDays(); return true; }
-    if (top.kind === 'menu') { closeBacklogZoomMenu(); return true; }
     const b = navButton(top.el);
     if (b) { fgVia = 'voltar'; try { b.click(); } finally { fgVia = ''; } } // V40.46.0: o "Descartar?" sabe que veio do voltar
     else if (top.kind === 'modal') closeTopmostModal();
@@ -4150,6 +4147,7 @@ function pushNavState() { navWake(); }
 if (navCW) navArm();
 
 window.closeAllSheets = () => {
+    if (typeof blAddClose === 'function') blAddClose(true); // V40.53.0
     overlay.classList.add('opacity-0', 'pointer-events-none');
     // V40.3.5-fix: reseta zIndex inline (caso requestDeleteBacklog/Routine tenha setado pra '55')
     // pra não vazar pro próximo uso do overlay com outras sheets.
@@ -4466,7 +4464,7 @@ window.exportFazBackup = async function() {
         payload = JSON.stringify({
             signature: FAZ_BACKUP_SIGNATURE,
             app: 'Faz / TimeBlock',
-            version: 'v40.52.0',
+            version: 'v40.53.0',
             exportedAt: new Date().toISOString(),
             summary: fazDataSummary(data),
             data: data
@@ -4909,514 +4907,482 @@ function backlogSearchInfo(n, lists) {
     if (!el) return;
     el.textContent = !blSearchQ ? '' : !n ? 'Nada' : n + ' em ' + lists + (lists === 1 ? ' lista' : ' listas');
 }
-// As bolinhas embaixo do nome da lista. Com a busca, cada uma vira o número de achados daquela lista (sem achado: bolinha apagada).
-function backlogDotsHtml(hits) {
-    const cols = blCols();
-    if (cols.length < 1) return ''; // V40.48.0: quadro sem lista
-    return cols.map(col => {
-        const isActive = col.id === activeColumnId, name = escapeHtml(col.name);
-        if (blSearchQ) {
-            const n = (hits && hits[col.id]) || 0;
-            return n
-                ? `<button onclick="scrollToColumn('${col.id}')" class="bl-dot-n${isActive ? ' on' : ''} transition active:scale-90" aria-label="Ir para ${name}: ${n} com essa busca">${n}</button>`
-                : `<button onclick="scrollToColumn('${col.id}')" class="bl-dot-0${isActive ? ' on' : ''} transition active:scale-90" aria-label="Ir para ${name}: nada com essa busca"></button>`;
-        }
-        const dotClass = isActive ? 'bg-app-focus' : 'bg-zinc-300';
-        return `<button onclick="scrollToColumn('${col.id}')" class="w-2 h-2 rounded-full ${dotClass} shrink-0 transition active:scale-90" aria-label="Ir para ${name}"></button>`;
-    }).join('');
-}
 function backlogSearchHits() { // { id da lista: quantos cartões aparecem }
     const hits = {};
     backlogDb.forEach(it => { if (blSearchShown(it)) { const c = getItemColumn(it); hits[c] = (hits[c] || 0) + 1; } });
     return hits;
 }
 
-// V40.5.0: helper extraído — gera HTML do card de uma tarefa (sem mudar nada por dentro).
+// =====================================================
+// V40.53.0 — QUADROS NO CELULAR, NO JEITO DO TRELLO
+// Pedido dele (29/11, com 2 fotos do quadro MKT no 1½): "o display está com muita informação, corta as listas e os
+// textos dos cartões quando ajustamos o zoom; quero confortável, no celular só com uma ou duas"; os itens do topo num
+// menu, só o botão de voltar; Quadros mostra a lista dos quadros; o "Nova tarefa" só no fim das listas (só o nome, como
+// no PC; tocar no cartão edita); letra um pouco menor; sem o botão de mover (arrastar move) e, segurando o cartão,
+// Arquivar e Excluir lado a lado embaixo. Escolhas dele nas fotos: "A: beiradinha" (uma lista e a beiradinha da
+// próxima), a mãozinha de Agendar continua no cartão e "Sim, todas iguais" (as telas do Menu só com o ← em cima).
+//   - Topo (listTopSync): ← nome ⋯. O ← do quadro volta pra lista dos quadros; o da lista dos quadros e o das outras
+//     telas, pro Menu. O ⋯ do quadro (openBoardMenu): buscar, 1 ou 2 listas na tela, nova lista, compartilhar o quadro,
+//     trazer uma lista e arquivados. O voltar do celular faz o mesmo que o ← quando a tela veio do Menu (hubVia);
+//     aberta por dentro do app (agendar, voltar pra lista...), fecha, como antes.
+//   - Cada lista (blColHtml): o nome, quantos cartões e o ⋯ (o menu da lista de antes) em cima, os cartões e o
+//     "+ Adicionar cartão" no fim (preso embaixo da lista comprida). Segurar o nome arrasta a lista.
+//   - Cartão (renderBacklogCard): o nome, a linha de baixo (checklist feito/total e notas) e a mãozinha (com 2 listas
+//     na tela ela some; o Agendar também está na Ficha). Saíram o Mover e o Apagar.
+//   - Segurar o cartão (0,4 s) arrasta em qualquer zoom: pra outro lugar da lista, pra outra lista (na beirada o
+//     quadro anda UMA lista depois de um instante) ou pra Arquivar / Excluir, que aparecem embaixo. Excluir apaga na
+//     hora, com o Desfazer.
+// CONSERTO (o "bug de mover entre as listas"): o quadro andava sozinho assim que o dedo (ou o meio do cartão ou da
+// lista arrastada) chegava a 36 px da borda, na hora e rápido (375 px/s). No 1½ a 2ª lista ficava justo nessa
+// beirada: o cartão solto "em cima" dela caía 2 ou 3 listas pra frente (STORIES, REELS), e a lista pega pelo nome
+// começava a andar antes de o dedo mexer. Agora (blEdgeStep) só o dedo conta, ele precisa ter saído uns 12 px do
+// lugar, ficar parado na beirada (30 px) 0,45 s, e o quadro anda uma lista por vez (a próxima, 0,9 s depois).
+// =====================================================
+var blView = 'board';      // 'boards' = a lista dos quadros; 'board' = um quadro aberto
+var blAddCol = null;       // a lista com o "Adicionar cartão" aberto
+var blAddDraft = {};       // o que ficou escrito em cada lista (fechou sem querer: abre de novo com o texto)
+var _blAlign = false;      // no próximo desenho, a lista ativa encosta na esquerda (mudou de propósito)
+
+// ---- 1 ou 2 listas na tela ----
+// tb__lista_afastada '1' = 2 listas; tb__lista_zoom guarda o número (1 ou 2). Quem vem de antes: o 1½ vira 1 (a
+// beiradinha) e o 3 vira 2. Preferências do aparelho: fora do backup e da nuvem.
+var backlogZoomOut = false; // var (não let): renderBacklog pode rodar antes desta linha
+var _pinchState = null;     // { d0, pts, done } enquanto dois dedos estão na tela
+var _blClickBlockUntil = 0; // depois de um arrasto, o "clique" que sobra não abre o cartão
+try {
+    backlogZoomOut = localStorage.getItem('tb__lista_afastada') === '1' && Number(localStorage.getItem('tb__lista_zoom')) !== 1.5;
+} catch (e) {}
+function backlogZoomLevel() { return backlogZoomOut ? 2 : 1; }
+function blIsTwo() { return !!backlogZoomOut; }
+window.setBacklogZoom = function(n) {
+    colDragCancel(); // trocar no meio do arrasto de uma lista = solta sem mover
+    n = Number(n) >= 2 ? 2 : 1;
+    if (n === backlogZoomLevel()) return;
+    backlogDragAbort();
+    backlogZoomOut = n === 2;
+    _blAlign = true; // a lista que estava na esquerda continua lá
+    try {
+        localStorage.setItem('tb__lista_afastada', backlogZoomOut ? '1' : '0');
+        localStorage.setItem('tb__lista_zoom', String(n));
+    } catch (e) {}
+    renderBacklog();
+};
+window.toggleBacklogZoom = function() { setBacklogZoom(backlogZoomOut ? 1 : 2); };
+
+// ---- o topo das telas do Menu ----
+function blBoardName(st) {
+    st = st || blState();
+    const cur = blCur(st.Q);
+    if (!cur) return 'Pessoal';
+    const q = (st.Q || []).find(x => x.id === cur);
+    return q ? q.nome : 'Quadro';
+}
+function listTopSync() {
+    const $ = (id) => document.getElementById(id);
+    const hub = $('view-hub'), inHub = !!hub && !hub.classList.contains('hidden');
+    const boards = !inHub && activeListTab === 'backlog';
+    const title = $('list-title');
+    const T = { assistant: 'Assistente', routines: 'Rotinas', notes: 'Notas', financial: 'Finanças', goals: 'Metas' }; // (aqui dentro: o renderBacklog pode rodar antes do fim do arquivo)
+    if (title) title.textContent = inHub ? 'Menu' : boards ? (blView === 'boards' ? 'Quadros' : blBoardName()) : (T[activeListTab] || '');
+    const show = (id, on) => { const el = $(id); if (el) el.classList.toggle('hidden', !on); };
+    show('list-menu-btn', !inHub);
+    show('list-close-btn', inHub);
+    show('qb-new-btn', boards && blView === 'boards');
+    show('board-more-btn', boards && blView === 'board');
+    const sheet = $('list-sheet');
+    if (sheet) sheet.classList.toggle('lt-full', boards); // os Quadros vão de ponta a ponta (a beiradinha encosta na borda)
+}
+// O ←: do quadro pra lista dos quadros; do resto, pro Menu.
+window.listBack = function() {
+    if (activeListTab === 'backlog' && blView === 'board') return blShowBoards();
+    showHub();
+};
+function blViewSync() {
+    const $ = (id) => document.getElementById(id);
+    const lv = $('qb-list-view'), bv = $('backlog-list-view'), fv = $('backlog-form-view');
+    const formOpen = !!fv && !fv.classList.contains('hidden');
+    const boards = blView === 'boards' && !formOpen;
+    if (lv) { lv.classList.toggle('hidden', !boards); lv.classList.toggle('flex', boards); }
+    if (bv && !formOpen) bv.classList.toggle('hidden', boards);
+}
+window.blShowBoards = function() {
+    hubVia = true; // daqui o voltar segue o caminho do Menu (lista dos quadros → Menu → fecha)
+    if (blSearchQ || !document.getElementById('bl-search-row').classList.contains('hidden')) closeBacklogSearch();
+    blAddClose(true);
+    backlogDragAbort();
+    colDragCancel();
+    blView = 'boards';
+    renderBacklog();
+    const lv = document.getElementById('qb-list-view');
+    if (lv) lv.scrollTop = 0;
+};
+window.blOpenBoard = function(id) {
+    blView = 'board';
+    blSetBoard(id || '');
+};
+
+// ---- a lista dos quadros ----
+function blListsOf(b, st) { return backlogColumnsDb.filter(c => blBoardOf(c, st.Q) === b); }
+function blCountsTxt(b, st) {
+    const ids = new Set(blListsOf(b, st).map(c => c.id)), t = backlogDb.filter(x => ids.has(getItemColumn(x))).length;
+    return qdListsN(ids.size) + (t ? ' · ' + t + (t === 1 ? ' tarefa' : ' tarefas') : '');
+}
+function renderBoardsList(st) {
+    const box = document.getElementById('qb-rows');
+    if (!box) return;
+    st = st || blState();
+    const row = (id, nome, ico, sh, sub) => `<button type="button" class="qbl-row" data-board="${id}" onclick="blOpenBoard('${id}')">` +
+        `<span class="qbl-ico${sh ? ' sh' : ''}"><i class="ph-bold ${ico}" aria-hidden="true"></i></span>` +
+        `<span class="qbl-txt"><span class="qbl-name">${escapeHtml(nome)}</span><span class="qbl-sub">${escapeHtml(sub)}</span></span>` +
+        `<i class="ph-bold ph-caret-right qbl-car" aria-hidden="true"></i></button>`;
+    let html = row('', 'Pessoal', 'ph-user', false, 'Suas listas sem quadro · ' + blCountsTxt('', st));
+    (st.Q || []).forEach(q => {
+        const sh = blBoardShared(q);
+        html += row(q.id, q.nome, sh ? 'ph-users-three' : 'ph-kanban', sh, (sh ? 'Compartilhado · ' + qdPeople(q.membros.length) : 'Só seu') + ' · ' + blCountsTxt(q.id, st));
+    });
+    if (!qdState().logado) html += '<p class="qbl-note">Entre na sua conta (Config → Sincronizar com a nuvem) pra criar quadros e compartilhar listas.</p>';
+    else if (!st.Q) html += '<p class="qbl-note">Carregando os quadros…</p>';
+    box.innerHTML = html;
+}
+
+// ---- o ⋯ do quadro (o que ficava no topo) ----
+function blHasOtherLists(st) { return backlogColumnsDb.some(c => !fazSharedColId(c.id) && !c.isDefault && c.id !== 'col_geral' && blBoardOf(c, st.Q) !== blCur(st.Q)); }
+window.openBoardMenu = function() {
+    const st = blState(), cur = blCur(st.Q), q = cur ? (st.Q || []).find(x => x.id === cur) : null, n = blCols(st).length;
+    const sub = !cur ? 'Suas listas sem quadro · ' + qdListsN(n) : (q && blBoardShared(q) ? 'Compartilhado · ' + qdPeople(q.membros.length) : 'Quadro só seu') + ' · ' + qdListsN(n);
+    const zl = backlogZoomLevel();
+    const items = [
+        { k: 'busca', label: 'Buscar nas listas', ic: 'ph ph-magnifying-glass' },
+        { label: 'Listas na tela', ic: 'ph ph-columns', seg: [{ k: 'z1', label: '1', on: zl === 1 }, { k: 'z2', label: '2', on: zl === 2 }] },
+        { k: 'nova', label: 'Nova lista', ic: 'ph ph-plus' }
+    ];
+    if (cur) items.push({ k: 'quadro', label: 'Compartilhar o quadro', sub: 'Pessoas, nome e apagar', ic: 'ph ph-share-network' });
+    if (cur && blHasOtherLists(st)) items.push({ k: 'trazer', label: 'Trazer uma lista', ic: 'ph ph-arrow-square-in' });
+    items.push({ k: 'arq', label: 'Arquivados', ic: 'ph ph-archive' });
+    fxPick({ title: blBoardName(st), sub, items, onPick: (k) => {
+        if (k === 'busca') openBacklogSearch();
+        else if (k === 'z1' || k === 'z2') setBacklogZoom(k === 'z2' ? 2 : 1);
+        else if (k === 'nova') promptCreateColumn();
+        else if (k === 'quadro') blBoardOptions(cur);
+        else if (k === 'trazer') blBringList();
+        else if (k === 'arq') blOpenArchive();
+    } });
+};
+// Arquivados por cima do quadro; o ← de lá volta pro quadro
+window.blOpenArchive = function() {
+    openConfigSheet();
+    openConfigArchive();
+    document.getElementById('config-back-btn').setAttribute('onclick', 'blArchiveBack()');
+};
+window.blArchiveBack = function() {
+    document.getElementById('config-archive-view').classList.add('hidden');
+    document.getElementById('config-main-menu').classList.remove('hidden');
+    document.getElementById('config-sheet').classList.add('translate-y-full');
+    renderBacklog();
+};
+
+// ---- o cartão ----
 function renderBacklogCard(item) {
     const tagColor = item.tagId ? getTagColor(item.tagId) : null;
     const mbs = item.microblocks || [];
-    const isExpanded = expandedBacklogIds.has(item.id);
-    // V40.39.0: com a busca, os itens do checklist onde achou vêm primeiro, e as palavras achadas ficam marcadas
-    const W = blSearchWords();
-    const mbsView = W.length ? mbs.filter(m => blSearchHit(m.title, W)).concat(mbs.filter(m => !blSearchHit(m.title, W))) : mbs;
+    const W = blSearchWords(); // V40.39.0: com a busca, as palavras achadas ficam marcadas
     const txt = (v) => W.length ? blSearchHl(v, W) : escapeHtml(v);
-    // V40.5.0-fix3: preview reduzido de 3 → 2 checks pra cards menores
-    const PREVIEW_COUNT = 2;
-    const visibleMbs = isExpanded ? mbsView : mbsView.slice(0, PREVIEW_COUNT);
-    const extraCount = mbs.length - PREVIEW_COUNT;
-    
-    // V40.51.0: item feito (marcado na Ficha ou no PC) com o ✓ verde e riscado
-    let mbHtml = visibleMbs.map(mb => `
-        <div class="flex items-center gap-1.5 mt-1">
-            <i class="ph-bold ph-check text-[10px] ${mb.done ? 'text-emerald-500' : 'text-zinc-300'} shrink-0"></i>
-            <span class="text-[11px] ${mb.done ? 'text-zinc-400 line-through' : 'text-zinc-500'} truncate">${txt(mb.title)}</span>
-        </div>
-    `).join('');
-    
-    if (extraCount > 0 && !isExpanded) {
-        mbHtml += `<button onclick="event.stopPropagation(); toggleExpandBacklog('${item.id}')" class="text-[10px] text-app-focus font-bold mt-1.5 ml-4 hover:underline text-left active:scale-95 transition">+ ${extraCount} mais</button>`;
-    } else if (isExpanded && mbs.length > PREVIEW_COUNT) {
-        mbHtml += `<button onclick="event.stopPropagation(); toggleExpandBacklog('${item.id}')" class="text-[10px] text-app-focus font-bold mt-1.5 ml-4 hover:underline text-left active:scale-95 transition">↑ Mostrar menos</button>`;
+    const parts = [];
+    if (mbs.length) {
+        const done = mbs.filter(m => m && m.done).length;
+        parts.push(`<span class="bl-sp" aria-label="Checklist: ${done} de ${mbs.length} feitos"><i class="ph ph-check-square" aria-hidden="true"></i>${done}/${mbs.length}</span>`);
     }
-    // V40.5.0-fix3: SEM checklist = SEM texto "Sem checklist" (card fica menor)
-    
-    // V40.5.1-fix1: removido ícone clipboard (ganha espaço pro título). 
-    // Indicador de tag preservado via BORDA ESQUERDA colorida (4px), sem ocupar largura horizontal do conteúdo.
-    const cardBorderStyle = tagColor 
-        ? `border-left-color: ${tagColor}; border-left-width: 4px;` 
-        : '';
-    // V40.39.0: achou pelo nome da tag (o cartão só mostra a cor dela): o nome aparece, marcado
-    const tagObj = W.length && item.tagId ? tagsDb.find(t => t.id === item.tagId) : null;
-    const tagHit = tagObj && tagObj.name && blSearchHit(tagObj.name, W) ? ` · ${blSearchHl(tagObj.name, W)}` : '';
-    
-    // V40.5.0-fix3: divisor + seção de checks SÓ se tem mbHtml (item com checklist)
-    const hasChecks = mbs.length > 0;
-    const checksSection = hasChecks ? `
-        <div class="w-full h-px bg-zinc-100 my-2.5"></div>
-        <div class="flex flex-col">
-            ${mbHtml}
-        </div>` : '';
-    
-    // V40.5.1: botão Mover só aparece se tem >1 lista (M4)
-    // V40.9.0: cor livre (pinta o cartão inteiro; a faixa da tag continua)
-    const paint = fazCardColor(item.color);
-    const cardPaintStyle = paint ? `background-color: ${paint}; border-color: ${paint}; ` : '';
-    const cardPaintClass = paint ? (fazIsDark(paint) ? 'card-painted card-dark ' : 'card-painted card-light ') : '';
+    const nNotes = noteLinkedOf(item).length; // V40.52.0: notas vinculadas
+    if (nNotes) parts.push(`<span class="bl-sp" aria-label="${nNotes === 1 ? '1 nota vinculada' : nNotes + ' notas vinculadas'}"><i class="ph ph-note-pencil" aria-hidden="true"></i>${nNotes}</span>`);
+    if (W.length) { // achou pelo nome da tag (o cartão só mostra a cor) ou por um item do checklist: aparece, marcado
+        const tg = item.tagId ? tagsDb.find(t => t.id === item.tagId) : null;
+        if (tg && tg.name && blSearchHit(tg.name, W)) parts.push(`<span class="bl-sp bl-hit">${blSearchHl(tg.name, W)}</span>`);
+        const mh = mbs.find(m => m && blSearchHit(m.title, W));
+        if (mh) parts.push(`<span class="bl-sp bl-hit"><i class="ph ph-check" aria-hidden="true"></i>${blSearchHl(mh.title, W)}</span>`);
+    }
+    const paint = fazCardColor(item.color); // V40.9.0: cor livre (pinta o cartão inteiro; a faixa da tag continua)
+    const cls = 'bl-card' + (paint ? (fazIsDark(paint) ? ' card-painted card-dark' : ' card-painted card-light') : '');
+    const style = (paint ? `background-color:${paint};` : '') + (tagColor ? `border-left:4px solid ${tagColor};` : '');
+    return `<div class="${cls}" data-bl-card="${item.id}" onclick="openBacklogForm('${item.id}')"${style ? ` style="${style}"` : ''}>` +
+        `<div class="bl-ct"><h4 class="bl-cn">${goalBadge(item.goalId)}${txt(item.title)}</h4>${parts.length ? `<p class="bl-card-sub">${parts.join('')}</p>` : ''}</div>` +
+        `<button type="button" class="bl-hand" onclick="event.stopPropagation(); scheduleBacklogItem('${item.id}')" aria-label="Agendar ${escapeHtml(item.title)}" title="Agendar"><i class="ph-fill ph-hand-tap"></i></button>` +
+        `</div>`;
+}
 
-    const moveBtn = backlogColumnsDb.length > 1 ? `
-                <button onclick="event.stopPropagation(); openMoveCardModal('${item.id}')" class="w-8 h-8 flex items-center justify-center bg-zinc-100 text-zinc-600 rounded-lg hover:bg-zinc-200 active:scale-95 transition" title="Mover pra outra lista">
-                    <i class="ph ph-arrows-left-right text-sm"></i>
-                </button>` : '';
-    
-    // V40.52.0: a tarefa das Listas não tem duração (ela é pedida quando vai pra um horário da agenda). Sem o "⏱ 30m",
-    // a linha de baixo do nome só aparece com checklist ("3 itens") ou com a tag achada na busca; sem ela o cartão fica
-    // só com o nome (centrado com os botões) e sem o respiro de baixo: mais baixinho. Pedido dele (29/11): "tirando a
-    // duração os cartões vão ficar mais estreitos nos quadros".
-    const nNotes = noteLinkedOf(item).length; // V40.52.0: notas vinculadas (o ícone e quantas)
-    const subParts = [];
-    if (mbs.length > 0) subParts.push(`${mbs.length} ${mbs.length === 1 ? 'item' : 'itens'}`);
-    if (nNotes) subParts.push(`<i class="ph ph-note-pencil" aria-label="${nNotes === 1 ? '1 nota vinculada' : nNotes + ' notas vinculadas'}"></i> ${nNotes}`);
-    const subTxt = subParts.join(' · ') + (tagHit ? (subParts.length ? tagHit : tagHit.replace(/^ · /, '')) : '');
-    return `
-    <div onclick="openBacklogForm('${item.id}')" data-bl-card="${item.id}" class="${cardPaintClass}bg-white border border-zinc-200 rounded-xl p-3.5 shadow-sm relative mb-2 cursor-pointer hover:shadow active:scale-[0.99] transition" style="${cardPaintStyle}${cardBorderStyle}">
-        <div class="flex justify-between ${subTxt ? 'items-start' : 'items-center'}${hasChecks ? ' mb-2' : ''}">
-            <div class="min-w-0 flex-1 pr-2">
-                <h4 class="font-bold text-sm text-zinc-800 leading-tight truncate">${goalBadge(item.goalId)}${txt(item.title)}</h4>
-                ${subTxt ? `<p class="bl-card-sub text-[11px] text-zinc-400 font-bold mt-0.5">${subTxt}</p>` : ''}
-            </div>
-            <div class="flex items-center gap-1.5 shrink-0">
-                <button onclick="event.stopPropagation(); scheduleBacklogItem('${item.id}')" class="w-8 h-8 flex items-center justify-center bg-app-focus-soft text-app-focus rounded-lg hover:bg-app-focus-soft-strong active:scale-95 transition" title="Agendar">
-                    <i class="ph-fill ph-hand-tap text-sm"></i>
-                </button>
-                ${moveBtn}
-                <button onclick="event.stopPropagation(); requestDeleteBacklog('${item.id}')" class="w-8 h-8 flex items-center justify-center bg-red-50 text-red-500 rounded-lg hover:bg-red-100 active:scale-95 transition" title="Apagar">
-                    <i class="ph ph-trash text-sm"></i>
-                </button>
-            </div>
-        </div>
-        ${checksSection}
-    </div>`;
+// ---- cada lista ----
+function blAddBtnHtml(colId) { return `<button type="button" class="bl-add" onclick="blAddOpen('${colId}')"><i class="ph-bold ph-plus" aria-hidden="true"></i>Adicionar cartão</button>`; }
+function blComposerHtml(colId) {
+    return `<div class="bl-comp"><textarea id="bl-add-input" rows="2" maxlength="60" autocomplete="off" placeholder="Nome do cartão" aria-label="Nome do cartão novo" oninput="blAddDraft['${colId}'] = this.value" onkeydown="blAddKey(event)">${escapeHtml(blAddDraft[colId] || '')}</textarea>` +
+        `<div class="bl-comp-row"><button type="button" class="bl-comp-ok" onclick="blAddCommit()">Adicionar</button>` +
+        `<button type="button" class="bl-comp-x" data-voltar onclick="blAddClose()" aria-label="Fechar sem adicionar" title="Fechar"><i class="ph-bold ph-x"></i></button></div></div>`;
+}
+function blColHtml(col, hits, searchN) {
+    const all = backlogDb.filter(it => getItemColumn(it) === col.id);
+    const items = blSearchQ ? all.filter(blSearchShown) : all;
+    const name = escapeHtml(col.name);
+    let cards = items.map(renderBacklogCard).join('');
+    if (blSearchQ && !items.length) cards = `<p class="bl-none">${searchN ? 'Nada nesta lista com essa busca' : 'Nenhum cartão com essa busca'}</p>`;
+    const shT = !sharedColIcon(col) ? '' : fazSharedColId(col.id) ? `Lista de ${(col.shared && col.shared.de) || 'outra pessoa'}` : 'Lista compartilhada com um quadro'; // V40.47.0: de quem é
+    const sh = shT ? `<i class="ph-fill ph-users-three bl-csh" role="img" aria-label="${escapeHtml(shT)}" title="${escapeHtml(shT)}"></i>` : '';
+    return `<section class="bl-col" data-column-id="${col.id}" aria-label="Lista ${name}">` +
+        `<div class="zoom-col-head">${sh}<span class="bl-cname">${name}</span><span class="zoom-col-count">${blSearchQ ? items.length + '/' + all.length : all.length}</span>` +
+        `<button type="button" class="bl-cmore" onclick="event.stopPropagation(); openColumnMenu('${col.id}')" aria-label="Opções da lista ${name}" title="Opções da lista"><i class="ph-bold ph-dots-three"></i></button></div>` +
+        `<div class="bl-cards">${cards}</div>` +
+        `<div class="bl-foot">${blAddCol === col.id ? blComposerHtml(col.id) : blAddBtnHtml(col.id)}</div>` +
+        `</section>`;
+}
+function blColEls() {
+    const w = document.getElementById('backlog-columns-wrapper');
+    return w ? Array.from(w.children).filter(el => el.dataset && el.dataset.columnId) : [];
+}
+function blColEl(colId) { return blColEls().find(el => el.dataset.columnId === colId) || null; }
+// Quanto o quadro anda de uma lista pra próxima (a largura da lista mais o vão). Pela largura, não pela distância
+// entre a 1ª e a 2ª: a lista arrastada pelo nome encolhe a zero (o espaço tracejado fica no lugar dela) e, sendo a
+// 1ª, essa distância virava zero (na beirada o quadro andava 1 px por vez).
+function blStep() {
+    const el = blColEls().find(c => !c.classList.contains('bl-col-src-gone'));
+    if (!el) return 1;
+    const w = document.getElementById('backlog-columns-wrapper');
+    const g = w && typeof getComputedStyle === 'function' ? parseFloat(getComputedStyle(w).columnGap) : NaN;
+    return Math.max(1, el.offsetWidth + (isNaN(g) ? 8 : g));
+}
+function blColIndexAt(left) { return Math.max(0, Math.round(left / blStep())); }
+// Encosta a lista na esquerda (com 2 na tela, a última fica do lado direito: o quadro não passa do fim)
+function blAlignTo(colId, smooth) {
+    const w = document.getElementById('backlog-columns-wrapper'), i = blColEls().findIndex(el => el.dataset.columnId === colId);
+    if (!w || i < 0) return;
+    const left = Math.min(i * blStep(), Math.max(0, w.scrollWidth - w.clientWidth));
+    if (smooth && typeof w.scrollTo === 'function') w.scrollTo({ left, behavior: 'smooth' }); else w.scrollLeft = left;
+}
+
+// O número de tarefas do botão da Lista (embaixo da agenda): todas as listas
+function listBtnSync() {
+    const listStats = document.getElementById('list-btn-stats'), listCount = document.getElementById('list-btn-count');
+    if (!listStats || !listCount) return;
+    const on = backlogDb.length > 0;
+    listStats.classList.toggle('hidden', !on);
+    listStats.classList.toggle('flex', on);
+    if (on) listCount.textContent = backlogDb.length + (backlogDb.length === 1 ? ' item' : ' itens'); // V40.52.0: só quantas são
 }
 
 function renderBacklog() {
-    // V40.5.0: KANBAN — colunas horizontais com scroll-snap
     ensureDefaultColumn(); // K3: garante que Geral sempre existe
-    // V40.48.0: só as listas do quadro aberto (a aba de cima); a lista ativa e o quadro andam juntos (blSyncBoard)
+    // V40.48.0: só as listas do quadro aberto; a lista ativa e o quadro andam juntos (blSyncBoard)
+    const intent = activeColumnId !== _blLastCol; // mandaram abrir uma lista (busca, voltar pra lista, lista nova...)
     const bst = blState(), cols = blSyncBoard(bst);
-    renderBoardTabs(bst);
-    
+    listBtnSync();
+    listTopSync();
+    blViewSync();
+    if (blView === 'boards') { renderBoardsList(bst); return; }
     const wrapper = document.getElementById('backlog-columns-wrapper');
-    const dotsContainer = document.getElementById('backlog-column-dots');
     if (!wrapper) return;
-    
-    // Stats globais do header inferior (botão Lista) — soma de TODAS as colunas
-    // V40.52.0: só quantas são (as tarefas das Listas não têm mais duração: o "2h30" de baixo saiu)
-    const listStats = document.getElementById('list-btn-stats');
-    const listCount = document.getElementById('list-btn-count');
-    
-    if (backlogDb.length > 0) {
-        listStats.classList.remove('hidden');
-        listStats.classList.add('flex');
-        listCount.textContent = backlogDb.length + (backlogDb.length === 1 ? ' item' : ' itens');
-    } else {
-        listStats.classList.add('hidden');
-        listStats.classList.remove('flex');
-    }
-    
-    // Atualiza header da coluna ATIVA (título + contador)
-    updateActiveColumnHeader();
-    
-    // Renderiza cada coluna como uma "página" no scroll horizontal
-    // V40.9.1: modo afastado (várias listas lado a lado). No modo normal nada muda.
-    const zoomKeepLeft = wrapper.scrollLeft;
-    // Onde cada lista estava rolada: redesenhar com a Lista aberta (mover, editar, apagar) não pode
-    // jogar a lista pro topo. Ao ABRIR a Lista continua começando do topo, como sempre.
+    const curBoard = blCur(bst.Q) || '';
+    const sameBoard = wrapper.dataset.board === curBoard && blColEls().length > 0;
+    const keepLeft = wrapper.scrollLeft;
+    // Onde cada lista estava rolada: redesenhar com o quadro aberto (mover, editar, apagar) não joga a lista pro
+    // topo. Ao ABRIR continua começando do topo.
     const keepTop = {};
     const sheetEl = document.getElementById('list-sheet');
-    if (sheetEl && !sheetEl.classList.contains('translate-y-full')) {
-        Array.from(wrapper.children).forEach(el => { if (el.scrollTop) keepTop[el.dataset.columnId] = el.scrollTop; });
+    if (sameBoard && sheetEl && !sheetEl.classList.contains('translate-y-full')) {
+        blColEls().forEach(el => { if (el.scrollTop) keepTop[el.dataset.columnId] = el.scrollTop; });
     }
-    wrapper.classList.toggle('lists-zoom', !!backlogZoomOut);
-    wrapper.classList.toggle('zoom-15', backlogZoomLevel() === 1.5); // V40.16.0: nível do afastado (o 2 não tem classe)
-    wrapper.classList.toggle('zoom-3', backlogZoomLevel() === 3);
-    backlogZoomUi();
-    // V40.39.0: com a busca, cada lista só com os cartões que batem
-    const searchHits = blSearchQ ? backlogSearchHits() : {};
+    if (blAddCol && !cols.some(c => c.id === blAddCol)) blAddCol = null; // a lista do "Adicionar" não está mais aqui
+    const searchHits = blSearchQ ? backlogSearchHits() : {}; // V40.39.0: com a busca, cada lista só com o que bate
     const searchN = cols.reduce((a, c) => a + (searchHits[c.id] || 0), 0);
-    blEmptyUi(!cols.length, bst); // V40.48.0: quadro sem lista
-    wrapper.innerHTML = !cols.length ? blEmptyHtml(bst) : cols.map((col, idx) => {
-        const allItems = backlogDb.filter(item => getItemColumn(item) === col.id);
-        const colItems = blSearchQ ? allItems.filter(blSearchShown) : allItems;
-        let cardsHtml;
-        if (blSearchQ && !colItems.length) {
-            cardsHtml = `
-                <div class="flex flex-col items-center justify-center text-center opacity-60 py-10 px-6">
-                    <i class="ph ph-magnifying-glass text-3xl mb-2 text-zinc-400"></i>
-                    <p class="text-sm font-medium text-zinc-500">${searchN ? 'Nada nesta lista com essa busca' : 'Nenhum cartão com essa busca'}</p>
-                    <p class="text-[11px] text-zinc-400 mt-1">${searchN ? 'Os números embaixo do nome mostram onde achou' : 'Os arquivados não entram na busca'}</p>
-                </div>`;
-        } else if (colItems.length === 0) {
-            cardsHtml = `
-                <div class="flex flex-col items-center justify-center text-center opacity-50 py-12 px-6">
-                    <i class="ph ph-inbox text-4xl mb-2 text-zinc-400"></i>
-                    <p class="text-sm font-medium text-zinc-500">Lista vazia!</p>
-                    <p class="text-[11px] text-zinc-400 mt-1">Toque em + Nova Tarefa pra começar</p>
-                </div>`;
-        } else {
-            cardsHtml = colItems.map(renderBacklogCard).join('');
-        }
-        // V40.5.1-fix1: w-full (era w-[78%]) — cards iguais aos das outras abas.
-        // Sem beiradinha — descoberta do swipe fica nos DOTS embaixo do header.
-        return `
-            <div class="snap-center snap-always shrink-0 w-full h-full overflow-y-auto no-scrollbar px-4 pb-4${col.id === activeColumnId ? ' zoom-active' : ''}" data-column-id="${col.id}">
-                <div class="zoom-col-head" onclick="setActiveColumnFromZoom('${col.id}')">${sharedColIcon(col) ? `<span class="min-w-0 flex items-center gap-1"><i class="ph-fill ph-users-three text-app-focus shrink-0" aria-label="Compartilhada"></i><span class="truncate">${escapeHtml(col.name)}</span></span>` : `<span class="truncate">${escapeHtml(col.name)}</span>`}<span class="zoom-col-count">${blSearchQ ? colItems.length + '/' + allItems.length : colItems.length}</span></div>
-                ${cardsHtml}
-            </div>`;
-    }).join('');
-    Array.from(wrapper.children).forEach(el => { if (keepTop[el.dataset.columnId]) el.scrollTop = keepTop[el.dataset.columnId]; });
-    
-    // Dots de navegação (V40.39.0: com a busca, o número de achados de cada lista)
-    if (dotsContainer) dotsContainer.innerHTML = backlogDotsHtml(searchHits);
+    wrapper.classList.toggle('bl-two', blIsTwo());
+    wrapper.dataset.board = curBoard;
+    wrapper.innerHTML = !cols.length ? blEmptyHtml(bst) : cols.map(col => blColHtml(col, searchHits, searchN)).join('');
+    blColEls().forEach(el => { if (keepTop[el.dataset.columnId]) el.scrollTop = keepTop[el.dataset.columnId]; });
     backlogSearchInfo(searchN, cols.filter(c => searchHits[c.id]).length);
-    
-    // Após render, garante que o scroll está na coluna ativa (sem animação)
-    requestAnimationFrame(() => {
-        const activeIdx = cols.findIndex(c => c.id === activeColumnId);
-        if (backlogZoomOut) {
-            // afastado: o quadro fica onde estava. Só encosta a lista ativa na esquerda ao entrar no modo
-            // ou quando a lista ativa mudou por fora (lista criada/apagada) e não está aparecendo.
-            const actEl = wrapper.children[activeIdx];
-            wrapper.scrollLeft = zoomKeepLeft;
-            if (actEl && (_zoomAlignActive || (_zoomLastActive !== activeColumnId && !backlogColVisible(wrapper, actEl)))) {
-                wrapper.scrollLeft = Math.max(0, backlogColLeft(wrapper, actEl) - 10);
-            } else if (actEl && _zoomReveal) {
-                backlogColReveal(wrapper, actEl); // V40.33.0: a lista que mudou de lugar continua inteira na tela
-            } else {
-                backlogZoomSyncActive();
-            }
-            _zoomAlignActive = false;
-            _zoomReveal = false;
-            _zoomLastActive = activeColumnId;
-        } else if (activeIdx >= 0) {
-            const cols = wrapper.children;
-            if (cols[activeIdx]) {
-                // V40.5.0-fix: centraliza (compatível com snap-center + w-[88%])
-                wrapper.scrollLeft = cols[activeIdx].offsetLeft + (cols[activeIdx].offsetWidth / 2) - (wrapper.clientWidth / 2);
-            }
+    // A rolagem do quadro: lista escolhida de propósito (ou outro quadro, ou trocou 1/2) encosta na esquerda; senão
+    // fica onde estava
+    const align = intent || _blAlign || !sameBoard;
+    _blAlign = false;
+    if (align) blAlignTo(activeColumnId); else wrapper.scrollLeft = keepLeft;
+    // V40.39.0: a busca acabou de mudar e a lista na tela não tem nada: vai pra primeira que tem
+    if (blSearchJump) {
+        blSearchJump = false;
+        if (blSearchQ && !searchHits[activeColumnId]) {
+            const to = cols.find(c => searchHits[c.id]);
+            if (to) scrollToColumn(to.id);
         }
-        // V40.39.0: a busca acabou de mudar e a lista na tela não tem nada: vai pra primeira que tem
-        if (blSearchJump) {
-            blSearchJump = false;
-            if (blSearchQ && !searchHits[activeColumnId]) {
-                const to = cols.find(c => searchHits[c.id]);
-                if (to) scrollToColumn(to.id);
-            }
-        }
-        // Liga listener de scroll (idempotente)
-        if (!wrapper.dataset.scrollListenerAttached) {
-            wrapper.addEventListener('scroll', onBacklogColumnsScroll, { passive: true });
-            wrapper.dataset.scrollListenerAttached = 'true';
-        }
-        // V40.5.1: liga listeners de drag (idempotente)
-        attachBacklogDragListeners();
-    });
+    }
+    if (!wrapper.dataset.scrollListenerAttached) {
+        wrapper.addEventListener('scroll', onBacklogColumnsScroll, { passive: true });
+        wrapper.dataset.scrollListenerAttached = 'true';
+    }
+    attachBacklogDragListeners();
 }
 
-// V40.5.0: detecta qual coluna está visível após scroll-snap e atualiza activeColumnId
-// V40.5.0-fix: usa CENTRO do viewport pra ser compatível com snap-center + w-[88%]
+// A lista ativa (a da esquerda) acompanha a rolagem do quadro
 let _scrollDebounceTimer = null;
 function onBacklogColumnsScroll() {
     if (_scrollDebounceTimer) clearTimeout(_scrollDebounceTimer);
     _scrollDebounceTimer = setTimeout(() => {
         const wrapper = document.getElementById('backlog-columns-wrapper');
-        if (!wrapper || colDrag) return; // V40.33.0: lista sendo arrastada: o quadro rola sozinho, a lista ativa fica
-        if (backlogZoomOut) { backlogZoomSyncActive(); return; } // V40.9.1
-        // Centro visível do wrapper
-        const viewportCenter = wrapper.scrollLeft + (wrapper.clientWidth / 2);
-        const cols = wrapper.children;
-        let bestIdx = 0;
-        let bestDist = Infinity;
-        for (let i = 0; i < cols.length; i++) {
-            const colCenter = cols[i].offsetLeft + (cols[i].offsetWidth / 2);
-            const dist = Math.abs(colCenter - viewportCenter);
-            if (dist < bestDist) { bestDist = dist; bestIdx = i; }
-        }
-        const newCol = blCols()[bestIdx]; // V40.48.0: as listas do quadro aberto
-        if (newCol && newCol.id !== activeColumnId) {
-            activeColumnId = newCol.id;
-            _blLastCol = newCol.id;
-            updateActiveColumnHeader();
-            updateColumnDots();
-        }
+        if (!wrapper || colDrag || _dragState) return; // arrastando: o quadro rola sozinho, a lista ativa fica
+        blActiveFromScroll(wrapper);
     }, 100);
 }
-
-function updateActiveColumnHeader() {
-    document.querySelectorAll('#backlog-columns-wrapper > [data-column-id]').forEach(el => el.classList.toggle('zoom-active', el.dataset.columnId === activeColumnId)); // V40.9.1
-    const bcols = blCols(), col = bcols.find(c => c.id === activeColumnId) || bcols[0]; // V40.48.0: do quadro aberto
-    if (!col) return; // quadro sem lista: o blEmptyUi cuida do cabeçalho
-    const titleEl = document.getElementById('backlog-column-title');
-    const countEl = document.getElementById('backlog-count');
-    if (titleEl) titleEl.textContent = col.name; // V40.39.0: textContent (o innerText não existe no jsdom dos testes)
-    const shEl = document.getElementById('backlog-column-shared'); // V40.47.0
-    if (shEl) {
-        const on = sharedColIcon(col), t = !on ? 'Lista compartilhada' : fazSharedColId(col.id) ? `Lista de ${(col.shared && col.shared.de) || 'outra pessoa'}` : 'Lista compartilhada com um quadro';
-        shEl.classList.toggle('hidden', !on);
-        shEl.title = t;
-        shEl.setAttribute('aria-label', t);
-    }
-    if (countEl) {
-        const colItems = backlogDb.filter(item => getItemColumn(item) === col.id);
-        countEl.textContent = blSearchQ ? colItems.filter(blSearchShown).length + ' de ' + colItems.length : colItems.length; // V40.39.0: com a busca, "1 de 8"
-    }
+function blActiveFromScroll(wrapper) {
+    const cs = blColEls();
+    if (!cs.length) return;
+    const i = Math.min(cs.length - 1, blColIndexAt(wrapper.scrollLeft));
+    // com 2 na tela, a da direita também está à vista: se a ativa é ela (a lista nova, a última, a da busca), fica
+    // (o quadro não passa do fim, então a última nunca encosta na esquerda e a rolagem trocava a ativa pela vizinha)
+    if (blIsTwo() && i + 1 < cs.length && cs[i + 1].dataset.columnId === activeColumnId) return;
+    const el = cs[i];
+    if (!el || el.dataset.columnId === activeColumnId) return;
+    activeColumnId = el.dataset.columnId;
+    _blLastCol = activeColumnId;
+    _blBoardCol[blCur(blState().Q)] = activeColumnId;
 }
 
-function updateColumnDots() {
-    const dotsContainer = document.getElementById('backlog-column-dots');
-    if (!dotsContainer) return;
-    if (blSearchQ) { dotsContainer.innerHTML = backlogDotsHtml(backlogSearchHits()); return; } // V40.39.0: os números
-    const bcols = blCols(); // V40.48.0
-    Array.from(dotsContainer.children).forEach((dot, idx) => {
-        const col = bcols[idx];
-        if (!col) return;
-        if (col.id === activeColumnId) {
-            dot.className = 'w-2 h-2 rounded-full bg-app-focus shrink-0 transition active:scale-90';
-        } else {
-            dot.className = 'w-2 h-2 rounded-full bg-zinc-300 shrink-0 transition active:scale-90';
-        }
-    });
+// Ir pra uma lista (lista nova, a busca, o voltar pra lista). De outro quadro: abre o quadro dela.
+window.scrollToColumn = function(columnId) {
+    if (!blCols().some(c => c.id === columnId)) {
+        if (!backlogColumnsDb.some(c => c.id === columnId)) return;
+        activeColumnId = columnId;
+        renderBacklog();
+        return;
+    }
+    activeColumnId = columnId;
+    _blLastCol = columnId;
+    _blBoardCol[blCur(blState().Q)] = columnId;
+    blAlignTo(columnId, true);
+};
+// O ⋯ de cada lista: o menu da lista de antes (mudar de lugar, de quadro, renomear, apagar)
+window.openColumnMenu = function(colId) {
+    if (!backlogColumnsDb.some(c => c.id === colId)) return;
+    activeColumnId = colId;
+    _blLastCol = colId;
+    openColumnMenuFromHeader();
+};
+
+// ---- "+ Adicionar cartão": só o nome, como no PC ----
+function blFootEl(colId) { const el = blColEl(colId); return el ? el.querySelector('.bl-foot') : null; }
+window.blAddOpen = function(colId) {
+    if (_dragState || colDrag) return;
+    if (blAddCol && blAddCol !== colId) blAddClose(true);
+    const foot = blFootEl(colId);
+    if (!foot) return;
+    blAddCol = colId;
+    foot.innerHTML = blComposerHtml(colId);
+    const ta = document.getElementById('bl-add-input');
+    if (!ta) return;
+    ta.focus(); // dentro do toque: o teclado sobe (iPhone também)
+    try { ta.setSelectionRange(ta.value.length, ta.value.length); } catch (e) {}
+    const col = blColEl(colId);
+    if (col) col.scrollTop = col.scrollHeight;
+};
+window.blAddKey = function(e) {
+    if (e.key === 'Enter' && !e.shiftKey && !e.isComposing) { e.preventDefault(); blAddCommit(); }
+    else if (e.key === 'Escape') { e.preventDefault(); blAddClose(); }
+};
+let _blIdN = 0;
+function blNewId() {
+    let id;
+    do { id = 'bl_' + Date.now() + (_blIdN++ ? '_' + _blIdN : ''); } while (backlogDb.some(x => x.id === id));
+    return id;
 }
+// Cria o cartão no fim da lista e deixa o campo aberto pro próximo. Desenha só o cartão novo e o número da lista:
+// redesenhar o quadro inteiro tiraria o campo do lugar (e o teclado desceria).
+window.blAddCommit = function() {
+    const ta = document.getElementById('bl-add-input'), colId = blAddCol;
+    if (!ta || !colId) return;
+    const title = ta.value.replace(/\s+/g, ' ').trim();
+    if (!title) { ta.value = ''; ta.focus(); return; }
+    if (!backlogColumnsDb.some(c => c.id === colId)) { blAddClose(true); return; }
+    const item = { id: blNewId(), title: title.slice(0, 60), tagId: null, microblocks: [], columnId: colId };
+    if (blSearchQ) blSearchKeep.add(item.id); // V40.39.0: criado durante a busca aparece mesmo sem bater com ela
+    backlogDb.push(item);
+    saveBacklog();
+    blAddDraft[colId] = '';
+    ta.value = '';
+    const col = blColEl(colId), box = col && col.querySelector('.bl-cards');
+    if (box) {
+        const none = box.querySelector('.bl-none');
+        if (none) none.remove();
+        box.insertAdjacentHTML('beforeend', renderBacklogCard(item));
+    }
+    const cnt = col && col.querySelector('.zoom-col-count');
+    if (cnt) {
+        const all = backlogDb.filter(it => getItemColumn(it) === colId);
+        cnt.textContent = blSearchQ ? all.filter(blSearchShown).length + '/' + all.length : all.length;
+    }
+    listBtnSync();
+    if (col) col.scrollTop = col.scrollHeight;
+    ta.focus();
+};
+// Fecha o campo. keep = guarda o que estava escrito (fechou sem querer: trocou de lista, saiu da tela); o X apaga.
+window.blAddClose = function(keep) {
+    const colId = blAddCol;
+    if (!colId) return;
+    blAddCol = null;
+    const ta = document.getElementById('bl-add-input');
+    blAddDraft[colId] = keep === true && ta ? ta.value : '';
+    if (ta && document.activeElement === ta) ta.blur();
+    const foot = blFootEl(colId);
+    if (foot) foot.innerHTML = blAddBtnHtml(colId);
+};
+// Tocou fora com o campo vazio: fecha (com texto ele fica, pra não perder o que foi escrito)
+document.addEventListener('focusout', function(e) {
+    if (!e.target || e.target.id !== 'bl-add-input') return;
+    setTimeout(() => {
+        const ta = document.getElementById('bl-add-input');
+        if (blAddCol && ta && document.activeElement !== ta && !ta.value.trim()) blAddClose(true);
+    }, 180);
+});
 
 // =====================================================
-// V40.5.1 — DRAG VERTICAL DE CARDS (MVP)
-// Long-press 400ms → arrasta vertical na MESMA coluna → solta = reordena.
-// Sem polish (animação suave, scroll auto). Touch-action garante que swipe horizontal
-// entre colunas NÃO é disparado durante drag vertical (D2).
+// ARRASTAR O CARTÃO (V40.5.1, V40.9.1; V40.53.0: em qualquer zoom, com Arquivar e Excluir embaixo)
+// Segurar 0,4 s: o cartão "sai" e acompanha o dedo; o espaço tracejado mostra onde ele vai cair (a lista vem da
+// posição horizontal do dedo; o lugar na lista, da vertical). Na beirada do quadro, depois de um instante, o quadro
+// anda uma lista (blEdgeStep); no topo ou no fim da lista, ela rola. Embaixo aparecem Arquivar e Excluir.
 // =====================================================
 const DRAG_LONGPRESS_MS = 400;
-const DRAG_MOVE_THRESHOLD = 8; // pixels antes de cancelar long-press
-
-let _dragState = null; // { itemId, columnEl, cardEl, startY, longPressTimer, dragging }
+const DRAG_MOVE_THRESHOLD = 8; // pixels antes de cancelar o long-press (era rolagem)
+const BL_EDGE_PX = 30, BL_EDGE_WAIT = 450, BL_EDGE_AGAIN = 900, BL_ARM_PX = 12;
+let _dragState = null;
 
 function backlogDragOnTouchStart(e) {
-    if (colDrag) return; // V40.33.0: uma lista está sendo arrastada (o 2º dedo não vira pinça nem arrasto de cartão)
+    if (colDrag) return; // V40.33.0: uma lista está sendo arrastada
     if (_dragState) backlogDragAbort(); // sobra de um toque que não terminou
-    // V40.9.1: dois dedos = pinça (afastar/aproximar), nunca arrasto
+    // V40.9.1: dois dedos = pinça (1 ↔ 2 listas), nunca arrasto
     _pinchState = e.touches.length === 2
         ? { d0: backlogPinchDist(e.touches), pts: [0, 1].map(i => [e.touches[i].clientX, e.touches[i].clientY]), done: false }
         : null;
     if (e.touches.length !== 1) return;
-
-    if (e.target.closest('.zoom-col-head')) { colDragPress(e); return; } // V40.33.0: segurar o título muda a lista de lugar
+    if (e.target.closest('.bl-cmore, .bl-foot')) return;
+    if (e.target.closest('.zoom-col-head')) { colDragPress(e); return; } // V40.33.0: segurar o nome muda a lista de lugar
     const card = e.target.closest('[data-bl-card]');
-    if (!card) return;
-    
-    // Ignora se toque foi em botão (Agendar/Mover/Apagar) dentro do card
-    if (e.target.closest('button')) return;
-    
-    const itemId = card.dataset.blCard;
+    if (!card || e.target.closest('button')) return; // a mãozinha só agenda
     const columnEl = card.closest('[data-column-id]');
     if (!columnEl) return;
-    
-    const touch = e.touches[0];
-    _dragState = {
-        itemId,
-        columnEl,
-        cardEl: card,
-        startY: touch.clientY,
-        startX: touch.clientX,
-        dragging: false,
-        longPressTimer: null
-    };
-    
-    // D1: long-press 400ms = inicia drag
-    const st = _dragState;
-    _dragState.longPressTimer = setTimeout(() => {
+    const t = e.touches[0];
+    const st = _dragState = { itemId: card.dataset.blCard, columnEl, cardEl: card, startX: t.clientX, startY: t.clientY, dragging: false, longPressTimer: null };
+    st.longPressTimer = setTimeout(() => {
         if (_dragState !== st) return;
-        _dragState.dragging = true;
-        // D4: feedback visual
-        card.classList.add('opacity-60', 'scale-105', 'shadow-lg', 'z-10');
-        // D2: durante drag, navegador só permite scroll vertical (sem swipe horizontal)
+        st.dragging = true;
         card.style.touchAction = 'none';
-        // Haptic feedback se disponível
         if (navigator.vibrate) navigator.vibrate(30);
-        backlogDragBegin(card); // V40.9.1: no modo afastado o cartão acompanha o dedo
+        backlogDragBegin(card);
     }, DRAG_LONGPRESS_MS);
 }
 
-// =====================================================
-// V40.9.1 — LISTAS AFASTADAS: várias listas lado a lado, pra arrastar o cartão de uma pra outra.
-// V40.16.0 — três níveis de afastado: 1½, 2 ou 3 listas por tela (o 2 é o afastado de antes).
-// A pinça muda um nível por gesto; a lupa abre o menu com os quatro (1 = modo normal).
-// A escolha fica em tb__lista_afastada ('1' = afastado) e tb__lista_zoom (o nível): preferências do
-// aparelho, fora do backup e da nuvem. Quem vem de antes com '1' e sem nível abre no 2, como era.
-// =====================================================
-var backlogZoomOut = false;   // var (não let): renderBacklog pode rodar antes desta linha
-var backlogZoomCols = 2;      // nível do afastado: 1.5, 2 ou 3 listas por tela
-var _zoomAlignActive = false; // true = no próximo desenho, encosta a lista ativa na esquerda
-var _zoomLastActive = null;   // lista ativa no último desenho afastado
-var _zoomReveal = false;      // V40.33.0: true = no próximo desenho afastado, rola o mínimo pra lista ativa aparecer inteira
-var _pinchState = null;       // { d0, pts, done } enquanto dois dedos estão na tela
-var _blClickBlockUntil = 0;   // depois de um arrasto, o "clique" que sobra não abre o cartão
-try {
-    backlogZoomOut = localStorage.getItem('tb__lista_afastada') === '1';
-    const z = Number(localStorage.getItem('tb__lista_zoom'));
-    if (z === 1.5 || z === 2 || z === 3) backlogZoomCols = z;
-} catch (e) {}
-
-// Listas por tela agora: 1 (normal), 1.5, 2 ou 3. Funciona mesmo antes das linhas de cima rodarem.
-function backlogZoomLevel() { return backlogZoomOut ? (backlogZoomCols || 2) : 1; }
-function backlogZoomLabel(n) { return n === 1.5 ? '1½' : String(n); }
-
-window.setBacklogZoom = function(n) {
-    colDragCancel(); // V40.33.0: trocar o zoom no meio do arrasto de uma lista = solta sem mover
-    n = Number(n);
-    if ([1, 1.5, 2, 3].indexOf(n) < 0 || n === backlogZoomLevel()) return;
-    backlogDragAbort();
-    backlogZoomOut = n > 1;
-    if (backlogZoomOut) backlogZoomCols = n;
-    _zoomAlignActive = backlogZoomOut; // entrar no afastado ou trocar de nível: encosta a lista ativa na esquerda
-    try {
-        localStorage.setItem('tb__lista_afastada', backlogZoomOut ? '1' : '0');
-        if (backlogZoomOut) localStorage.setItem('tb__lista_zoom', String(n));
-    } catch (e) {}
-    renderBacklog();
-};
-// Liga/desliga o afastado voltando pro último nível usado (a tela usa o menu; fica pros testes e atalhos).
-window.toggleBacklogZoom = function() { setBacklogZoom(backlogZoomOut ? 1 : (backlogZoomCols || 2)); };
-
-// Lupa: mostra o nível quando afastado; o menu marca o nível atual.
-function backlogZoomUi() {
-    const zl = backlogZoomLevel();
-    const btn = document.getElementById('backlog-zoom-btn');
-    if (btn) {
-        btn.innerHTML = `<i class="ph ${zl > 1 ? 'ph-magnifying-glass-plus' : 'ph-magnifying-glass-minus'} text-lg"></i>` + (zl > 1 ? `<span class="zoom-badge">${backlogZoomLabel(zl)}</span>` : '');
-        btn.title = zl > 1 ? `Zoom das listas (${backlogZoomLabel(zl)} por tela)` : 'Zoom das listas (uma por tela)';
-    }
-    document.querySelectorAll('#backlog-zoom-menu [data-zoom]').forEach(b => {
-        const on = Number(b.dataset.zoom) === zl;
-        b.classList.toggle('on', on);
-        b.setAttribute('aria-checked', on ? 'true' : 'false');
-    });
-}
-window.toggleBacklogZoomMenu = function() {
-    const menu = document.getElementById('backlog-zoom-menu');
-    if (!menu) return;
-    const open = menu.classList.contains('hidden');
-    menu.classList.toggle('hidden', !open);
-    const btn = document.getElementById('backlog-zoom-btn');
-    if (btn) btn.setAttribute('aria-expanded', open ? 'true' : 'false');
-    if (open) backlogZoomUi();
-};
-function closeBacklogZoomMenu() {
-    const menu = document.getElementById('backlog-zoom-menu');
-    if (!menu || menu.classList.contains('hidden')) return;
-    menu.classList.add('hidden');
-    const btn = document.getElementById('backlog-zoom-btn');
-    if (btn) btn.setAttribute('aria-expanded', 'false');
-}
-window.chooseBacklogZoom = function(n) { closeBacklogZoomMenu(); setBacklogZoom(n); };
-// Menu aberto: tocar fora só fecha o menu (o toque não abre cartão nem aperta outro botão).
-document.addEventListener('click', function(e) {
-    const menu = document.getElementById('backlog-zoom-menu');
-    if (!menu || menu.classList.contains('hidden')) return;
-    if (e.target && e.target.closest && e.target.closest('#backlog-zoom-menu, #backlog-zoom-btn')) return;
-    e.stopPropagation();
-    e.preventDefault();
-    closeBacklogZoomMenu();
-}, true);
-window.setActiveColumnFromZoom = function(colId) {
-    if (!blCols().some(c => c.id === colId)) return; // V40.48.0: do quadro aberto
-    activeColumnId = colId;
-    _blLastCol = colId;
-    _zoomLastActive = colId;
-    updateActiveColumnHeader();
-    updateColumnDots();
-};
-
-// Posição da lista dentro da área que rola (offsetLeft não serve aqui: ele conta a partir da sheet).
-function backlogColLeft(wrapper, col) {
-    return col.getBoundingClientRect().left - wrapper.getBoundingClientRect().left + wrapper.scrollLeft;
-}
-function backlogColVisible(wrapper, col) { // pelo menos metade da lista está aparecendo
-    const wr = wrapper.getBoundingClientRect(), r = col.getBoundingClientRect();
-    return Math.min(r.right, wr.right) - Math.max(r.left, wr.left) >= r.width / 2;
-}
-// V40.33.0: rola o quadro o mínimo pra lista aparecer inteira (com 10px de folga na borda).
-function backlogColReveal(wrapper, col) {
-    const wr = wrapper.getBoundingClientRect(), r = col.getBoundingClientRect();
-    if (r.left < wr.left + 10) wrapper.scrollLeft -= (wr.left + 10 - r.left);
-    else if (r.right > wr.right - 10) wrapper.scrollLeft += Math.min(r.right - (wr.right - 10), r.left - (wr.left + 10));
-}
-// Afastado: a lista ativa só troca sozinha quando some da tela (senão o título ficaria pulando).
-function backlogZoomSyncActive() {
-    const wrapper = document.getElementById('backlog-columns-wrapper');
-    if (!wrapper || !backlogZoomOut) return;
-    const cols = Array.from(wrapper.children);
-    const cur = cols.find(el => el.dataset.columnId === activeColumnId);
-    if (cur && backlogColVisible(wrapper, cur)) return;
-    const first = cols.find(el => backlogColVisible(wrapper, el));
-    if (first) setActiveColumnFromZoom(first.dataset.columnId);
-}
-
-// Pinça com dois dedos: fechar os dedos afasta, abrir aproxima. V40.16.0: um nível por gesto
-// (1 → 1½ → 2 → 3 e de volta), sem dar a volta: no 3 fechar não faz nada, no 1 abrir não faz nada.
-function backlogPinchDist(touches) {
-    return Math.hypot(touches[0].clientX - touches[1].clientX, touches[0].clientY - touches[1].clientY);
-}
-function backlogPinchOnTouchMove(e) {
-    const p = _pinchState;
-    if (!p || e.touches.length !== 2) return false;
-    if (p.done || p.d0 < 30) return true;
-    // Só vale se os DOIS dedos se mexeram (um dedo parado + outro rolando a lista não é pinça).
-    const moved = (i) => Math.hypot(e.touches[i].clientX - p.pts[i][0], e.touches[i].clientY - p.pts[i][1]) >= 12;
-    if (!moved(0) || !moved(1)) return true;
-    const ratio = backlogPinchDist(e.touches) / p.d0;
-    const steps = [1, 1.5, 2, 3], i = steps.indexOf(backlogZoomLevel());
-    const next = ratio < 0.75 ? i + 1 : ratio > 1.33 ? i - 1 : -1;
-    if (i >= 0 && next >= 0 && next < steps.length) {
-        p.done = true; // uma troca por gesto
-        closeBacklogZoomMenu();
-        setBacklogZoom(steps[next]);
-    }
-    return true;
-}
-
-// No modo afastado o cartão "sai" e acompanha o dedo, e o lugar onde ele vai cair abre um espaço
-// tracejado. Chegar na borda do quadro rola o quadro; no topo ou no fim da lista, rola a lista.
 function backlogDragBegin(card) {
     const st = _dragState;
-    if (!backlogZoomOut || !st) return;
+    if (!st) return;
+    blAddClose(true);
     const r = card.getBoundingClientRect();
-    const w = card.offsetWidth, h = card.offsetHeight; // tamanho sem o "levantado" (scale)
+    const w = card.offsetWidth, h = card.offsetHeight; // tamanho sem o "levantado"
     const left = r.left + (r.width - w) / 2, top = r.top + (r.height - h) / 2;
     const ghost = card.cloneNode(true);
     ghost.removeAttribute('data-bl-card');
     ghost.removeAttribute('onclick');
-    ghost.classList.remove('opacity-60', 'scale-105', 'z-10', 'relative'); // 'relative' do Tailwind ganharia do position: fixed
+    ghost.querySelectorAll('[onclick]').forEach(n => n.removeAttribute('onclick'));
     ghost.classList.add('bl-ghost');
-    if (backlogZoomLevel() === 1.5) ghost.classList.add('zoom-15'); // V40.16.0: mesmo tamanho de letra do nível
-    else if (backlogZoomLevel() === 3) ghost.classList.add('zoom-3');
+    if (blIsTwo()) ghost.classList.add('bl-ghost-two'); // a mesma letra das 2 listas
     ghost.style.width = w + 'px';
     ghost.style.left = left + 'px';
     ghost.style.top = top + 'px';
@@ -5425,27 +5391,80 @@ function backlogDragBegin(card) {
     slot.className = 'zoom-slot';
     slot.style.height = h + 'px';
     card.classList.add('bl-src');
-    st.ghost = ghost;
-    st.slot = slot;
-    st.offX = st.startX - left;
-    st.offY = st.startY - top;
-    st.lastX = st.startX;
-    st.lastY = st.startY;
-    st.edgeX = 0;
-    st.edgeY = 0;
-    const wrapper = document.getElementById('backlog-columns-wrapper');
-    const timer = setInterval(() => {
-        if (_dragState !== st) { clearInterval(timer); return; }
+    Object.assign(st, { ghost, slot, offX: st.startX - left, offY: st.startY - top, lastX: st.startX, lastY: st.startY,
+        edgeY: 0, edgeSide: 0, edgeSince: 0, edgeWait: BL_EDGE_WAIT, armed: false, zone: null, sl: null });
+    blZonesShow(true);
+    blDragSnap(true);
+    st.edgeTimer = setInterval(() => {
+        if (_dragState !== st) { clearInterval(st.edgeTimer); return; }
         if (!st.cardEl.isConnected) { backlogDragAbort(); return; } // a tela foi redesenhada no meio do arrasto
-        if (!st.edgeX && !st.edgeY) return;
-        if (st.edgeX) wrapper.scrollLeft += st.edgeX * 6;
-        if (st.edgeY && st.overColEl) st.overColEl.scrollTop += st.edgeY * 6;
-        backlogDragUpdateTarget(st.lastX, st.lastY); // o dedo está parado, mas o que está embaixo dele mudou
+        const wrapper = document.getElementById('backlog-columns-wrapper');
+        blEdgeStep(st, st.lastX);
+        if (st.edgeY && st.overColEl && !st.zone) st.overColEl.scrollTop += st.edgeY * 6;
+        const sl = wrapper ? wrapper.scrollLeft : 0;
+        if (st.edgeY || sl !== st.sl) { st.sl = sl; backlogDragUpdateTarget(st.lastX, st.lastY); } // o dedo está parado, mas o que está embaixo dele mudou
     }, 16);
-    st.edgeTimer = timer;
 }
 
-// Encerra o arrasto sem mover nada: tira o cartão flutuante, o espaço, os timers e os destaques.
+// V40.53.0: a beirada. Só o dedo conta (não o meio do cartão), ele precisa ter saído do lugar (armed), ficar parado na
+// beirada BL_EDGE_WAIT ms, e o quadro anda UMA lista; parado lá, anda a próxima BL_EDGE_AGAIN ms depois.
+// Devolve true quando mandou andar. Serve pro cartão (_dragState) e pra lista arrastada pelo nome (colDrag).
+function blEdgeStep(st, x) {
+    const w = document.getElementById('backlog-columns-wrapper');
+    if (!w) return false;
+    const wr = w.getBoundingClientRect();
+    const side = !st.armed ? 0 : x < wr.left + BL_EDGE_PX ? -1 : x > wr.right - BL_EDGE_PX ? 1 : 0;
+    blEdgeMark(side, wr);
+    if (side !== st.edgeSide) { st.edgeSide = side; st.edgeSince = Date.now(); st.edgeWait = BL_EDGE_WAIT; return false; }
+    if (!side || Date.now() - st.edgeSince < st.edgeWait) return false;
+    st.edgeSince = Date.now();
+    st.edgeWait = BL_EDGE_AGAIN;
+    const max = Math.max(0, w.scrollWidth - w.clientWidth);
+    const to = Math.max(0, Math.min(max, (blColIndexAt(w.scrollLeft) + side) * blStep()));
+    if (Math.abs(to - w.scrollLeft) < 2) return false;
+    if (typeof w.scrollTo === 'function') w.scrollTo({ left: to, behavior: 'smooth' }); else w.scrollLeft = to;
+    return true;
+}
+// A faixa colorida na beirada (o quadro vai andar pra esse lado). Fica no body (fora da tela que sobe, que tem
+// transform), com a posição da borda do quadro.
+function blEdgeMark(side, wr) {
+    const el = document.getElementById('bl-edge');
+    if (!el) return;
+    el.classList.toggle('hidden', !side);
+    if (!side || !wr) return;
+    el.classList.toggle('left', side < 0);
+    el.style.top = wr.top + 'px';
+    el.style.height = wr.height + 'px';
+    el.style.left = (side < 0 ? wr.left : wr.right - 26) + 'px';
+}
+
+// Arquivar | Excluir (embaixo, só enquanto um cartão é arrastado). Também no body, na largura da tela das Listas.
+function blZonesShow(on) {
+    const z = document.getElementById('bl-drop-zones');
+    if (!z) return;
+    z.classList.toggle('hidden', !on);
+    if (!on) { blZoneMark(null); return; }
+    const sh = document.getElementById('list-sheet'), r = sh ? sh.getBoundingClientRect() : null;
+    if (r && r.width) {
+        z.style.left = (r.left + 12) + 'px';
+        z.style.width = (r.width - 24) + 'px';
+        z.style.bottom = `calc(${Math.max(0, Math.round(window.innerHeight - r.bottom)) + 16}px + var(--faz-safe-bottom))`;
+    }
+}
+function blZoneAt(x, y) {
+    const z = document.getElementById('bl-drop-zones');
+    if (!z || z.classList.contains('hidden')) return null;
+    const r = z.getBoundingClientRect();
+    if (!r.width || y < r.top - 6 || x < r.left - 12 || x > r.right + 12) return null;
+    return x < (r.left + r.right) / 2 ? 'arq' : 'exc';
+}
+function blZoneMark(zone) {
+    const a = document.getElementById('bl-drop-arq'), x = document.getElementById('bl-drop-exc');
+    if (a) a.classList.toggle('over', zone === 'arq');
+    if (x) x.classList.toggle('over', zone === 'exc');
+}
+
+// Encerra o arrasto sem mover nada: tira o cartão flutuante, o espaço, os campos, os timers e os destaques.
 function backlogDragAbort() {
     const st = _dragState;
     if (!st) return;
@@ -5454,24 +5473,22 @@ function backlogDragAbort() {
     if (st.edgeTimer) clearInterval(st.edgeTimer);
     if (st.ghost) st.ghost.remove();
     if (st.slot) st.slot.remove();
-    st.cardEl.classList.remove('opacity-60', 'scale-105', 'shadow-lg', 'z-10', 'bl-src', 'bl-src-gone');
+    st.cardEl.classList.remove('bl-src', 'bl-src-gone');
     st.cardEl.style.touchAction = '';
-    backlogDragClearMarks();
+    blZonesShow(false);
+    blEdgeMark(0);
+    blDragSnap(false);
 }
+// Arrastando, o quadro fica sem o encaixe de lista em lista (o espaço que abre e fecha faria ele pular)
+function blDragSnap(on) { const w = document.getElementById('backlog-columns-wrapper'); if (w) w.classList.toggle('bl-drag', !!on); }
 
-function backlogDragClearMarks() {
-    const wrapper = document.getElementById('backlog-columns-wrapper');
-    if (!wrapper) return;
-    wrapper.querySelectorAll('[data-bl-card].ring-2').forEach(c => c.classList.remove('ring-2', 'ring-app-focus'));
-}
-
-// Lista mais perto do dedo na horizontal (o vão entre duas listas conta pra mais próxima).
+// A lista mais perto do dedo na horizontal (o vão entre duas listas conta pra mais próxima)
 function backlogColumnAtX(x) {
     const wrapper = document.getElementById('backlog-columns-wrapper');
     const wr = wrapper.getBoundingClientRect();
     const cx = Math.min(Math.max(x, wr.left + 1), wr.right - 1);
     let best = null, bestDist = Infinity;
-    for (const col of wrapper.children) {
+    for (const col of blColEls()) {
         const r = col.getBoundingClientRect();
         const dist = cx < r.left ? r.left - cx : (cx > r.right ? cx - r.right : 0);
         if (dist < bestDist) { bestDist = dist; best = col; }
@@ -5482,27 +5499,21 @@ function backlogColumnAtX(x) {
 // Decide onde o cartão cairia se o dedo soltasse em (x, y) e mostra isso na tela.
 function backlogDragUpdateTarget(x, y) {
     const st = _dragState;
-    if (!st || !st.dragging) return;
-    if (!st.slot) {
-        // Modo normal (V40.5.1): só dentro da própria lista; destaca o cartão alvo.
-        backlogDragClearMarks();
-        st.overCardEl = null;
-        for (const c of st.columnEl.querySelectorAll('[data-bl-card]')) {
-            if (c === st.cardEl) continue;
-            const rect = c.getBoundingClientRect();
-            if (y >= rect.top && y <= rect.bottom) {
-                c.classList.add('ring-2', 'ring-app-focus');
-                st.overCardEl = c;
-                break;
-            }
-        }
+    if (!st || !st.dragging || !st.slot) return;
+    const zone = blZoneAt(x, y);
+    blZoneMark(zone);
+    st.zone = zone;
+    if (zone) { // em cima de Arquivar ou Excluir: nenhuma lista
+        st.hasTarget = false;
+        st.edgeY = 0;
+        st.slot.remove();
+        st.cardEl.classList.add('bl-src-gone');
         return;
     }
-    // Modo afastado: a lista vem da posição horizontal do dedo; o lugar na lista, da vertical
-    // (entra antes do primeiro cartão cujo meio está abaixo do dedo; se não houver, no fim).
     const col = backlogColumnAtX(x);
     if (!col) return;
-    const cards = Array.from(col.querySelectorAll('[data-bl-card]'));
+    const box = col.querySelector('.bl-cards') || col;
+    const cards = Array.from(box.querySelectorAll('[data-bl-card]'));
     let ref = null;
     for (const c of cards) {
         if (c === st.cardEl) continue;
@@ -5510,82 +5521,81 @@ function backlogDragUpdateTarget(x, y) {
         if (y < r.top + r.height / 2) { ref = c; break; }
     }
     // Soltar onde o cartão já está não é mover: não abre espaço e o cartão de origem continua no lugar.
-    // Fora isso, o cartão de origem "sai" da lista (fica com altura zero) e o espaço mostra o destino.
     const samePlace = col === st.columnEl && ref === (cards[cards.indexOf(st.cardEl) + 1] || null);
     st.overColEl = col;
     st.beforeId = ref ? ref.dataset.blCard : null;
     st.hasTarget = !samePlace;
     st.cardEl.classList.toggle('bl-src-gone', !samePlace);
+    // a lista rola pelo topo (logo abaixo do nome) e pelo fim (acima de Arquivar e Excluir)
+    const cr = col.getBoundingClientRect(), head = col.querySelector('.zoom-col-head');
+    const top = head ? head.getBoundingClientRect().bottom : cr.top;
+    const zr = document.getElementById('bl-drop-zones'), zTop = zr && !zr.classList.contains('hidden') ? zr.getBoundingClientRect().top : Infinity;
+    const bottom = Math.min(cr.bottom, zTop - 4);
+    st.edgeY = y < top + 28 ? -1 : (y > bottom - 34 ? 1 : 0);
     if (samePlace) { st.slot.remove(); return; }
     if (ref) {
-        if (st.slot.parentNode !== col || st.slot.nextElementSibling !== ref) col.insertBefore(st.slot, ref);
-    } else if (st.slot.parentNode !== col || col.lastElementChild !== st.slot) {
-        col.appendChild(st.slot);
+        if (st.slot.parentNode !== box || st.slot.nextElementSibling !== ref) box.insertBefore(st.slot, ref);
+    } else if (st.slot.parentNode !== box || box.lastElementChild !== st.slot) {
+        box.appendChild(st.slot);
     }
 }
 
 function backlogDragOnTouchMove(e) {
     if (backlogPinchOnTouchMove(e)) return; // V40.9.1: pinça
-    if (!_dragState) return;
-    
+    const st = _dragState;
+    if (!st) return;
     const touch = e.touches[0];
-    const dx = Math.abs(touch.clientX - _dragState.startX);
-    const dy = Math.abs(touch.clientY - _dragState.startY);
-    
-    // Se moveu muito ANTES do long-press completar → cancela drag (era scroll comum)
-    if (!_dragState.dragging) {
-        if (dx > DRAG_MOVE_THRESHOLD || dy > DRAG_MOVE_THRESHOLD) {
-            clearTimeout(_dragState.longPressTimer);
+    if (!st.dragging) { // mexeu antes do 0,4 s: era rolagem
+        if (Math.abs(touch.clientX - st.startX) > DRAG_MOVE_THRESHOLD || Math.abs(touch.clientY - st.startY) > DRAG_MOVE_THRESHOLD) {
+            clearTimeout(st.longPressTimer);
             _dragState = null;
         }
         return;
     }
-    
-    // Já está em modo drag — previne scroll
-    e.preventDefault();
-    
-    const st = _dragState;
+    e.preventDefault(); // arrastando: nem o quadro nem a lista rolam junto com o dedo
+    st.lastX = touch.clientX;
+    st.lastY = touch.clientY;
+    if (!st.armed && Math.hypot(st.lastX - st.startX, st.lastY - st.startY) > BL_ARM_PX) st.armed = true;
     if (st.ghost) {
-        st.lastX = touch.clientX;
-        st.lastY = touch.clientY;
-        st.ghost.style.left = (touch.clientX - st.offX) + 'px';
-        st.ghost.style.top = (touch.clientY - st.offY) + 'px';
-        const wr = document.getElementById('backlog-columns-wrapper').getBoundingClientRect();
-        st.edgeX = touch.clientX < wr.left + 36 ? -1 : (touch.clientX > wr.right - 36 ? 1 : 0);
-        st.edgeY = touch.clientY < wr.top + 56 ? -1 : (touch.clientY > wr.bottom - 36 ? 1 : 0);
+        st.ghost.style.left = (st.lastX - st.offX) + 'px';
+        st.ghost.style.top = (st.lastY - st.offY) + 'px';
     }
-    backlogDragUpdateTarget(touch.clientX, touch.clientY);
+    backlogDragUpdateTarget(st.lastX, st.lastY);
 }
 
 function backlogDragOnTouchEnd(e) {
     if (e.touches && e.touches.length < 2) _pinchState = null;
     const st = _dragState;
     if (!st) return;
-    
     if (!st.dragging) {
         clearTimeout(st.longPressTimer);
         _dragState = null;
         return;
     }
-    
-    // Rolagem da lista de destino ANTES de tirar o espaço tracejado (tirar o espaço encolhe a lista e o
-    // navegador "puxa" a rolagem; sem isto, soltar no fim de uma lista comprida escondia o cartão recém-solto).
+    // Rolagem da lista de destino ANTES de tirar o espaço tracejado (tirar o espaço encolhe a lista e o navegador
+    // "puxa" a rolagem; sem isto, soltar no fim de uma lista comprida escondia o cartão recém-solto).
     const dropTop = st.overColEl ? st.overColEl.scrollTop : 0;
-    backlogDragAbort(); // limpa o visual do arrasto (cartão, espaço, timers, destaques)
+    backlogDragAbort();
     _blClickBlockUntil = Date.now() + 350;
     if (e.type === 'touchcancel') return; // toque cancelado pelo sistema: não move nada
-    
-    if (st.slot) {
-        // V40.9.1 (afastado): outra lista ou outro lugar na mesma lista, exatamente onde o espaço abriu
-        if (st.hasTarget && st.overColEl) {
-            const destId = st.overColEl.dataset.columnId;
-            moveBacklogCardTo(st.itemId, destId, st.beforeId);
-            const destEl = Array.from(document.getElementById('backlog-columns-wrapper').children).find(el => el.dataset.columnId === destId);
-            if (destEl && dropTop) destEl.scrollTop = dropTop;
-        }
-    } else if (st.overCardEl && st.overCardEl !== st.cardEl) {
-        reorderBacklog(st.itemId, st.overCardEl.dataset.blCard);
+    if (st.zone === 'arq') return fazArchiveTask(st.itemId);
+    if (st.zone === 'exc') return blDeleteTask(st.itemId);
+    if (st.hasTarget && st.overColEl) {
+        const destId = st.overColEl.dataset.columnId;
+        moveBacklogCardTo(st.itemId, destId, st.beforeId);
+        const destEl = blColEl(destId);
+        if (destEl && dropTop) destEl.scrollTop = dropTop;
     }
+}
+
+// Excluir (o campo de baixo): apaga na hora; a barrinha do Desfazer traz de volta
+function blDeleteTask(id) {
+    if (!backlogDb.some(x => x.id === id)) return;
+    expandedBacklogIds.delete(id);
+    backlogDb = backlogDb.filter(x => x.id !== id);
+    saveBacklog();
+    undoNameStep('Tarefa excluída');
+    renderBacklog();
 }
 
 // Coloca o cartão na lista `destColId`, antes de `beforeId` (ou no fim da lista).
@@ -5597,7 +5607,12 @@ function moveBacklogCardTo(fromId, destColId, beforeId) {
     backlogDb.splice(backlogDb.indexOf(item), 1);
     const other = changedList && fazMoveTaskTo(item, destColId); // V40.47.0: lista de outra conta = tarefa nova lá
     const toIdx = beforeId ? backlogDb.findIndex(i => i.id === beforeId) : -1;
-    if (toIdx >= 0) backlogDb.splice(toIdx, 0, item); else backlogDb.push(item);
+    if (toIdx >= 0) backlogDb.splice(toIdx, 0, item);
+    else { // V40.53.0: no fim DA LISTA (logo depois do último cartão dela; o fim do banco dava no mesmo)
+        let last = -1;
+        backlogDb.forEach((x, i) => { if (getItemColumn(x) === destColId) last = i; });
+        backlogDb.splice(last + 1 || backlogDb.length, 0, item);
+    }
     saveBacklog();
     if (other) undoNameStep('Tarefa movida de lista');
     renderBacklog();
@@ -5609,14 +5624,30 @@ function reorderBacklog(fromId, toId) {
     const fromIdx = backlogDb.findIndex(i => i.id === fromId);
     const toIdx = backlogDb.findIndex(i => i.id === toId);
     if (fromIdx < 0 || toIdx < 0 || fromIdx === toIdx) return;
-    
     const [item] = backlogDb.splice(fromIdx, 1);
-    backlogDb.splice(toIdx, 0, item); // simplificado — sempre pra toIdx no array já encurtado
+    backlogDb.splice(toIdx, 0, item);
     saveBacklog();
     renderBacklog();
 }
 
-// Ativa os listeners de drag no wrapper (idempotente, chamado uma vez)
+// Pinça com dois dedos: fechar os dedos = 2 listas, abrir = 1 (uma troca por gesto)
+function backlogPinchDist(touches) {
+    return Math.hypot(touches[0].clientX - touches[1].clientX, touches[0].clientY - touches[1].clientY);
+}
+function backlogPinchOnTouchMove(e) {
+    const p = _pinchState;
+    if (!p || e.touches.length !== 2) return false;
+    if (p.done || p.d0 < 30) return true;
+    // Só vale se os DOIS dedos se mexeram (um dedo parado + outro rolando a lista não é pinça).
+    const moved = (i) => Math.hypot(e.touches[i].clientX - p.pts[i][0], e.touches[i].clientY - p.pts[i][1]) >= 12;
+    if (!moved(0) || !moved(1)) return true;
+    const ratio = backlogPinchDist(e.touches) / p.d0;
+    if (ratio < 0.75 && !blIsTwo()) { p.done = true; setBacklogZoom(2); }
+    else if (ratio > 1.33 && blIsTwo()) { p.done = true; setBacklogZoom(1); }
+    return true;
+}
+
+// Ativa os listeners de arrasto no quadro (uma vez)
 function attachBacklogDragListeners() {
     const wrapper = document.getElementById('backlog-columns-wrapper');
     if (!wrapper || wrapper.dataset.dragListenersAttached) return;
@@ -5624,14 +5655,8 @@ function attachBacklogDragListeners() {
     wrapper.addEventListener('touchmove', backlogDragOnTouchMove, { passive: false });
     wrapper.addEventListener('touchend', backlogDragOnTouchEnd, { passive: true });
     wrapper.addEventListener('touchcancel', backlogDragOnTouchEnd, { passive: true });
-    // V40.33.0: mudar a lista de lugar. Com o dedo, o título de cada lista (afastado) entra pelo touchstart de cima;
-    // com o mouse, por aqui. O nome lá em cima vale nos dois modos (não-passivo: depois de segurar, o arrasto para a rolagem).
-    wrapper.addEventListener('mousedown', (e) => { if (e.target.closest('.zoom-col-head')) colDragPress(e); });
-    const head = document.getElementById('backlog-column-head');
-    if (head) {
-        head.addEventListener('touchstart', colDragPress, { passive: false });
-        head.addEventListener('mousedown', colDragPress);
-    }
+    // V40.33.0: mudar a lista de lugar com o mouse (o dedo entra pelo touchstart de cima)
+    wrapper.addEventListener('mousedown', (e) => { if (e.target.closest('.zoom-col-head') && !e.target.closest('.bl-cmore')) colDragPress(e); });
     // V40.9.1: o "clique" que o navegador gera ao soltar um arrasto não pode abrir o cartão
     wrapper.addEventListener('click', (e) => {
         if (Date.now() >= _blClickBlockUntil) return;
@@ -5644,15 +5669,14 @@ function attachBacklogDragListeners() {
 
 // =====================================================
 // V40.33.0 — MUDAR A LISTA DE LUGAR
-// Arrastando: segurar o nome da lista 400 ms (como o cartão) e arrastar pro lado. No zoom afastado vale o título de
-// cada lista; o nome lá em cima vale sempre (é a lista ativa). No modo normal o quadro se afasta sozinho (3 listas por
-// tela) só enquanto o dedo arrasta e volta ao soltar, sem mudar o zoom escolhido. A lista "sai" e anda com o dedo na
-// horizontal; o espaço tracejado mostra onde ela vai cair; perto da borda o quadro rola. Toque cancelado pelo sistema,
-// troca de zoom ou o quadro redesenhado no meio (veio da nuvem) = solta sem mover nada.
-// Pelo menu (3 pontinhos): Esquerda / Direita, uma casa por toque, com o menu aberto.
+// Segurar o nome da lista 400 ms e arrastar pro lado. Com 1 lista na tela, o quadro mostra 2 só enquanto o dedo
+// arrasta (V40.53.0; eram 3) e volta ao soltar. A lista "sai" e anda com o dedo; o espaço tracejado mostra onde ela
+// vai cair; na beirada o quadro anda uma lista por vez (blEdgeStep). Toque cancelado pelo sistema, troca de zoom ou
+// o quadro redesenhado no meio (veio da nuvem) = solta sem mover nada.
+// Pelo menu da lista (o ⋯ dela): Esquerda / Direita, uma casa por toque, com o menu aberto.
 // A ordem é a do backlogColumnsDb; a nuvem vira "position" sozinha (só a da lista que mudou) e o Desfazer pega.
 // =====================================================
-var colDrag = null; // { colId, press, temp, prevCols, x0, x, colEl, ghost, slot, left0, w, edge, beforeId, hasTarget, timer }
+var colDrag = null; // { colId, press, temp, x0, x, colEl, ghost, slot, left0, w, beforeId, hasTarget, timer, armed, ... }
 var _colMenuMoves = 0; // trocas de lugar feitas com o menu da lista aberto (ao fechar, a barrinha do Desfazer aparece)
 
 // Põe a lista `colId` logo antes da lista `beforeId` (null = no fim). Devolve true se a ordem mudou.
@@ -5681,13 +5705,12 @@ function columnMenuPosUi() {
     if (right) right.disabled = i < 0 || i >= n - 1;
 }
 window.moveActiveColumn = function(dir) {
-    const bcols = blCols(), i = bcols.findIndex(c => c.id === activeColumnId), to = i + (dir < 0 ? -1 : 1); // V40.48.0: dentro do quadro
+    const bcols = blCols(), i = bcols.findIndex(c => c.id === activeColumnId), to = i + (dir < 0 ? -1 : 1);
     if (i < 0 || to < 0 || to >= bcols.length) return;
     const beforeId = dir < 0 ? bcols[to].id : (bcols[to + 1] ? bcols[to + 1].id : null);
     if (!moveBacklogColumn(activeColumnId, beforeId)) return;
     _colMenuMoves++;
-    _zoomReveal = true;
-    _zoomLastActive = activeColumnId;
+    _blAlign = true; // a lista que mudou de lugar continua na tela
     renderBacklog();
     columnMenuPosUi();
 };
@@ -5698,22 +5721,22 @@ function colDragPress(e) {
     if (e.touches ? e.touches.length !== 1 : e.button !== 0) return;
     if (blCols().length < 2) return; // uma lista só (no quadro aberto): não tem pra onde ir
     const t = e.target && e.target.closest ? e.target : null;
-    const press = t && (t.closest('.zoom-col-head') || t.closest('#backlog-column-head'));
-    if (!press) return;
-    const colEl = press.classList.contains('zoom-col-head') ? press.closest('[data-column-id]') : null;
-    if (press.classList.contains('zoom-col-head') && (!colEl || !backlogZoomOut)) return;
-    fazLongPress(e, (x, y) => colDragBegin(colEl ? colEl.dataset.columnId : activeColumnId, press, x, y));
+    const press = t && t.closest('.zoom-col-head');
+    if (!press || t.closest('.bl-cmore')) return;
+    const colEl = press.closest('[data-column-id]');
+    if (!colEl) return;
+    fazLongPress(e, (x, y) => colDragBegin(colEl.dataset.columnId, press, x, y));
 }
 
 function colDragBegin(colId, press, x, y) {
     const sheet = document.getElementById('list-sheet'), wrapper = document.getElementById('backlog-columns-wrapper');
     if (colDrag || _dragState || !press.isConnected || !wrapper || blCols().length < 2) return;
     if (!blCols().some(c => c.id === colId)) return;
-    if (!sheet || sheet.classList.contains('translate-y-full') || activeListTab !== 'backlog') return; // a Lista fechou no meio
-    closeBacklogZoomMenu();
-    const st = colDrag = { colId, press, temp: !backlogZoomOut, prevCols: backlogZoomCols, x0: x, x: x, edge: 0, beforeId: null, hasTarget: false };
-    activeColumnId = colId; // a lista que o dedo segurou vira a ativa (nome lá em cima e borda)
-    _zoomLastActive = colId;
+    if (!sheet || sheet.classList.contains('translate-y-full') || activeListTab !== 'backlog' || blView !== 'board') return; // fechou no meio
+    blAddClose(true);
+    const st = colDrag = { colId, press, temp: !blIsTwo(), x0: x, x: x, beforeId: null, hasTarget: false, armed: false, edgeSide: 0, edgeSince: 0, edgeWait: BL_EDGE_WAIT, sl: null };
+    activeColumnId = colId; // a lista que o dedo segurou vira a ativa
+    _blLastCol = colId;
     document.addEventListener('touchmove', colDragMove, { passive: false });
     document.addEventListener('touchend', colDragEnd);
     document.addEventListener('touchcancel', colDragEnd);
@@ -5721,37 +5744,27 @@ function colDragBegin(colId, press, x, y) {
     document.addEventListener('mouseup', colDragEnd);
     if (navigator.vibrate) navigator.vibrate(30);
     if (st.temp) {
-        // modo normal: afasta pra 3 por tela só durante o arrasto (não grava a escolha do zoom)
+        // 1 lista na tela: mostra 2 só durante o arrasto (não grava a escolha). Só a classe: redesenhar tiraria do lugar
+        // o nome que o dedo está segurando, e o toque solto do documento deixaria o navegador rolar (e até voltar de página)
         backlogZoomOut = true;
-        backlogZoomCols = 3;
-        _zoomAlignActive = true;
-        renderBacklog();
-        requestAnimationFrame(() => { // depois do desenho (que acerta a rolagem): a lista no meio da tela e ela "sai"
-            if (colDrag !== st) return;
-            const el = Array.from(wrapper.children).find(c => c.dataset.columnId === colId);
-            if (el) wrapper.scrollLeft = Math.max(0, backlogColLeft(wrapper, el) + el.offsetWidth / 2 - wrapper.clientWidth / 2);
-            colDragLift(st);
-        });
-    } else {
-        updateActiveColumnHeader();
-        updateColumnDots();
-        colDragLift(st);
+        wrapper.classList.add('bl-two');
+        blAlignTo(colId);
     }
+    colDragLift(st);
 }
 
 // A lista sai do quadro: a cópia que anda com o dedo, o espaço tracejado e o "fantasma" no lugar de origem.
 function colDragLift(st) {
-    const wrapper = document.getElementById('backlog-columns-wrapper');
-    const el = wrapper && Array.from(wrapper.children).find(c => c.dataset.columnId === st.colId);
+    const el = blColEl(st.colId);
     if (!el) { colDragCancel(); return; }
-    const r = el.getBoundingClientRect(), lvl = backlogZoomLevel();
+    const r = el.getBoundingClientRect();
     const ghost = document.createElement('div');
-    ghost.className = 'bl-col-ghost lists-zoom' + (lvl === 1.5 ? ' zoom-15' : lvl === 3 ? ' zoom-3' : '');
+    ghost.className = 'bl-col-ghost' + (blIsTwo() ? ' bl-two' : '');
     const copy = el.cloneNode(true);
-    // a cópia fica com os atributos (o visual do afastado depende deles), mas sem o id de verdade: quem procura
-    // a lista ou o cartão pelo id continua achando só o do quadro
+    // a cópia fica com os atributos (o visual depende deles), mas sem o id de verdade: quem procura a lista ou o
+    // cartão pelo id continua achando só o do quadro
     copy.setAttribute('data-column-id', '');
-    copy.classList.remove('zoom-active', 'bl-col-src', 'bl-col-src-gone');
+    copy.classList.remove('bl-col-src', 'bl-col-src-gone');
     copy.querySelectorAll('[onclick]').forEach(n => n.removeAttribute('onclick'));
     copy.querySelectorAll('[data-bl-card]').forEach(n => n.setAttribute('data-bl-card', ''));
     copy.querySelectorAll('[id]').forEach(n => n.removeAttribute('id'));
@@ -5766,6 +5779,7 @@ function colDragLift(st) {
     slot.style.width = r.width + 'px';
     slot.style.height = r.height + 'px';
     el.classList.add('bl-col-src');
+    blDragSnap(true);
     Object.assign(st, { colEl: el, ghost, slot, left0: r.left, w: r.width });
     st.timer = setInterval(colDragTick, 16);
     colDragPlace();
@@ -5779,8 +5793,6 @@ function colDragPlace() {
     const left = Math.max(wr.left - st.w / 2, Math.min(wr.right - st.w / 2, st.left0 + st.x - st.x0));
     st.ghost.style.left = left + 'px';
     st.gx = left + st.w / 2; // meio da cópia: é ele que decide o lugar
-    const lo = Math.min(st.x, st.gx), hi = Math.max(st.x, st.gx);
-    st.edge = lo < wr.left + 36 ? -1 : (hi > wr.right - 36 ? 1 : 0);
     colDragTarget();
 }
 
@@ -5790,7 +5802,7 @@ function colDragTarget() {
     const st = colDrag;
     if (!st || !st.ghost) return;
     const wrapper = document.getElementById('backlog-columns-wrapper');
-    const order = Array.from(wrapper.children).filter(el => el.dataset.columnId);
+    const order = blColEls();
     const others = order.filter(el => el !== st.colEl);
     let ref = null;
     for (const el of others) {
@@ -5804,8 +5816,9 @@ function colDragTarget() {
     if (same) { st.slot.remove(); return; }
     if (ref) {
         if (st.slot.parentNode !== wrapper || st.slot.nextElementSibling !== ref) wrapper.insertBefore(st.slot, ref);
-    } else if (st.slot.parentNode !== wrapper || wrapper.lastElementChild !== st.slot) {
-        wrapper.appendChild(st.slot);
+    } else {
+        const lastCol = order[order.length - 1];
+        if (st.slot.parentNode !== wrapper || st.slot.previousElementSibling !== lastCol) lastCol.after(st.slot);
     }
 }
 
@@ -5816,6 +5829,7 @@ function colDragMove(e) {
     if (!p) return;
     if (e.cancelable) e.preventDefault(); // nem o quadro nem a lista rolam junto com o dedo
     st.x = p.clientX;
+    if (!st.armed && Math.abs(st.x - st.x0) > BL_ARM_PX) st.armed = true;
     colDragPlace();
 }
 
@@ -5823,10 +5837,10 @@ function colDragTick() {
     const st = colDrag;
     if (!st) return;
     if (!st.press.isConnected || (st.colEl && !st.colEl.isConnected)) { colDragCancel(); return; } // redesenhou no meio
-    if (!st.edge || !st.ghost) return;
-    const wrapper = document.getElementById('backlog-columns-wrapper'), before = wrapper.scrollLeft;
-    wrapper.scrollLeft += st.edge * 7;
-    if (wrapper.scrollLeft !== before) colDragTarget(); // o dedo está parado, mas o que está embaixo dele mudou
+    if (!st.ghost) return;
+    blEdgeStep(st, st.x); // V40.53.0: pelo dedo, parado na beirada, uma lista por vez
+    const wrapper = document.getElementById('backlog-columns-wrapper'), sl = wrapper.scrollLeft;
+    if (sl !== st.sl) { st.sl = sl; colDragTarget(); } // o dedo está parado, mas o que está embaixo dele mudou
 }
 
 // Tira o visual do arrasto, os ouvintes e o relógio. Não mexe na ordem nem no zoom.
@@ -5843,16 +5857,18 @@ function colDragStop() {
     if (st.ghost) st.ghost.remove();
     if (st.slot) st.slot.remove();
     if (st.colEl) st.colEl.classList.remove('bl-col-src', 'bl-col-src-gone');
+    blEdgeMark(0);
+    blDragSnap(false);
     _blClickBlockUntil = Date.now() + 350; // o "clique" que sobra ao soltar não abre nada
     return st;
 }
 
-// Solta sem mover (e volta pro modo normal, se foi o arrasto que afastou o quadro).
+// Solta sem mover (e volta pra 1 lista na tela, se foi o arrasto que mostrou 2).
 function colDragCancel() {
     const st = colDragStop();
     if (!st || !st.temp) return;
     backlogZoomOut = false;
-    backlogZoomCols = st.prevCols;
+    _blAlign = true;
     renderBacklog();
 }
 
@@ -5862,46 +5878,11 @@ function colDragEnd(e) {
     if (e && e.type === 'touchcancel') { colDragCancel(); return; } // toque cancelado pelo sistema: não move nada
     if (st.ghost) colDragTarget(); // o último lugar (o quadro pode ter rolado depois do último movimento)
     colDragStop();
-    if (st.temp) { backlogZoomOut = false; backlogZoomCols = st.prevCols; }
+    if (st.temp) backlogZoomOut = false;
     const moved = st.hasTarget && moveBacklogColumn(st.colId, st.beforeId);
     activeColumnId = st.colId;
-    _zoomLastActive = st.colId;
-    if (!st.temp && moved) _zoomReveal = true;
-    if (moved || st.temp) renderBacklog();
-}
-
-// V40.5.0: ir programaticamente pra uma coluna (toque no dot)
-// V40.5.0-fix: centraliza a coluna no viewport (compatível com snap-center + w-[88%])
-window.scrollToColumn = function(columnId) {
-    const wrapper = document.getElementById('backlog-columns-wrapper');
-    if (!wrapper) return;
-    let idx = blCols().findIndex(c => c.id === columnId);
-    if (idx < 0) { // V40.48.0: lista de outro quadro: abre o quadro dela
-        if (!backlogColumnsDb.some(c => c.id === columnId)) return;
-        activeColumnId = columnId;
-        renderBacklog();
-        return;
-    }
-    const col = wrapper.children[idx];
-    if (!col) return;
-    // Posiciona o centro da coluna no centro do viewport
-    const targetScroll = backlogZoomOut
-        ? Math.max(0, backlogColLeft(wrapper, col) - 10) // V40.9.1: afastado → encosta a lista na esquerda
-        : col.offsetLeft + (col.offsetWidth / 2) - (wrapper.clientWidth / 2);
-    wrapper.scrollTo({ left: targetScroll, behavior: 'smooth' });
-    activeColumnId = columnId;
-    updateActiveColumnHeader();
-    updateColumnDots();
-};
-
-// V40.3.5 Ajuste 4 (I): toggle expansão de checklist de um item da Lista.
-window.toggleExpandBacklog = function(itemId) {
-    if (expandedBacklogIds.has(itemId)) {
-        expandedBacklogIds.delete(itemId);
-    } else {
-        expandedBacklogIds.add(itemId);
-    }
-    renderBacklog();
+    _blLastCol = st.colId;
+    if (moved || st.temp) { _blAlign = true; renderBacklog(); }
 }
 
 // =====================================================
@@ -6346,17 +6327,7 @@ window.switchListTab = function(tabName) {
     // V40.21.0: + 'goals' (Metas) no fim, também só com o ícone.
     const TABS = ['assistant', 'backlog', 'routines', 'notes', 'financial', 'goals'];
     
-    // Atualizar pills
-    TABS.forEach(t => {
-        const btn = document.getElementById(`btn-list-${t}`);
-        if (!btn) return;
-        const size = t === 'assistant' || t === 'goals' ? 'flex-none w-9' : 'flex-1';
-        if (t === tabName) {
-            btn.className = size + ' py-1.5 rounded-lg bg-white shadow-sm text-zinc-800 text-xs font-bold transition border border-black/5 flex items-center justify-center gap-1';
-        } else {
-            btn.className = size + ' py-1.5 rounded-lg text-zinc-500 hover:text-zinc-700 hover:bg-zinc-200/50 text-xs font-bold transition border border-transparent flex items-center justify-center gap-1';
-        }
-    });
+    if (tabName !== 'backlog') blAddClose(true); // V40.53.0 (as pílulas saíram: o topo diz onde está, listTopSync)
     
     // Mostrar view correspondente, esconder outras
     TABS.forEach(t => {
@@ -6402,6 +6373,7 @@ window.switchListTab = function(tabName) {
         editingNoteId = null;  // V40.1.2: limpar modo edição ao sair
     }
     if (tabName === 'backlog') renderBacklog();
+    else listTopSync();
 }
 
 // =====================================================
@@ -7250,6 +7222,7 @@ window.applyThemeColor = function() {
         return `${r}, ${g}, ${b}`;
     }
     const rgb = hexToRgb(themeColor);
+    document.documentElement.style.setProperty('--theme-rgb', rgb); // V40.53.0
     
     // V3.0 - Bug 2.7: Injetar CSS dinâmico pra sobrescrever app-focus
     let styleEl = document.getElementById('dynamic-theme-style');
@@ -8516,6 +8489,7 @@ window.fazPickBlColor = function(c) { currentBlColor = fazCardColor(c); updateBa
 let currentBlTagId = null; // (V40.52.0: o currentBlDur saiu: a tarefa das Listas não tem mais duração)
 let currentBlGoalId = null; // V40.34.0
 let currentBlMicroblocks = [];
+let currentBlColId = null; // V40.53.0: a lista (a linha "Lista" da Ficha; mudar = mover, até pra outro quadro)
 
 // V40.3.5-fix2: expandedBacklogIds movida pro topo do arquivo (linha ~36) pra evitar TDZ.
 // Declaração aqui REMOVIDA (era `let expandedBacklogIds = new Set();`).
@@ -8538,6 +8512,7 @@ window.openBacklogForm = function(id = null) {
         currentBlGoalId = goalKeep(item.goalId); // V40.34.0
         currentBlColor = fazCardColor(item.color);
         currentBlMicroblocks = JSON.parse(JSON.stringify(item.microblocks || []));
+        currentBlColId = getItemColumn(item); // V40.53.0
         if (more) more.classList.remove('hidden');
     } else {
         document.getElementById('bl-form-title-label').textContent = 'Nova tarefa';
@@ -8546,6 +8521,7 @@ window.openBacklogForm = function(id = null) {
         currentBlGoalId = null; // V40.34.0
         currentBlColor = null;
         currentBlMicroblocks = []; // C14: começa vazio
+        currentBlColId = backlogColumnsDb.some(c => c.id === activeColumnId) ? activeColumnId : 'col_geral'; // V40.53.0
         if (more) more.classList.add('hidden');
     }
 
@@ -8579,7 +8555,28 @@ function updateBacklogFormVisuals() {
     fxGoalVal('bl-form-goal-wrap', 'bl-form-goal-val', currentBlGoalId); // V40.34.0
     fxColorVal('bl-form-color-val', currentBlColor); // V40.9.0
     goalNamePlaceholder('backlog-input', currentBlGoalId, 'Nome da tarefa'); // V40.36.1
+    const lv = document.getElementById('bl-form-list-val'), col = backlogColumnsDb.find(c => c.id === currentBlColId); // V40.53.0
+    if (lv) lv.innerHTML = `<span class="fx-vt">${escapeHtml(col ? col.name : 'Geral')}</span>`;
 }
+// V40.53.0: a Lista da Ficha (no lugar do Mover que ficava no cartão): todas as listas, separadas por quadro. O que
+// muda vale ao Salvar (ou ao Agendar). Arrastando o cartão dá pra mudar de lista só dentro do quadro aberto.
+window.blPickList = function() {
+    const st = blState(), Q = st.Q || [], groups = {};
+    backlogColumnsDb.forEach(c => { const b = blBoardOf(c, st.Q); (groups[b] = groups[b] || []).push(c); });
+    const order = [''].concat(Q.map(q => q.id)).filter(b => groups[b]);
+    Object.keys(groups).forEach(b => { if (!order.includes(b)) order.push(b); });
+    const items = [];
+    order.forEach(b => {
+        if (order.length > 1) items.push({ hdr: !b ? 'Pessoal' : 'Quadro ' + ((Q.find(q => q.id === b) || {}).nome || '') });
+        groups[b].forEach(c => items.push({ k: c.id, label: c.name, ic: 'ph ph-list-dashes', on: c.id === currentBlColId }));
+    });
+    fxPick({ title: 'Lista', items, onPick: (k) => { if (backlogColumnsDb.some(c => c.id === k)) { currentBlColId = k; updateBacklogFormVisuals(); } } });
+};
+// V40.53.0: Agendar daqui (com 2 listas na tela o cartão fica sem a mãozinha): salva o que mudou e põe na mão
+window.blFormSchedule = function() {
+    const id = saveBacklogForm(true);
+    if (id && backlogDb.some(x => x.id === id)) scheduleBacklogItem(id);
+};
 window.blPickTag = function() {
     fxPick({ title: 'Tag', items: fxTagItems(currentBlTagId), onPick: (k) => { currentBlTagId = k || null; updateBacklogFormVisuals(); } });
 };
@@ -8707,12 +8704,14 @@ function scrollNewCheckIntoView(inputEl) {
     scroller.scrollTo({ top: target, behavior: 'smooth' });
 }
 
-window.saveBacklogForm = function() {
+window.saveBacklogForm = function(quiet) { // V40.53.0: devolve o id (o Agendar da Ficha usa); quiet = sem o aviso
     const bg = goalById(goalKeep(currentBlGoalId));
     const title = document.getElementById('backlog-input').value.trim() || (bg ? String(bg.title || '').trim() : ''); // V40.36.1: vazio com meta = nome da meta
-    if (!title) return showToast('A tarefa precisa de um nome.');
+    if (!title) { showToast('A tarefa precisa de um nome.'); return null; }
 
     syncBlMicroblocksFromDOM();
+    const destCol = backlogColumnsDb.some(c => c.id === currentBlColId) ? currentBlColId : null; // V40.53.0
+    let savedId = currentBlId;
     const validMbs = currentBlMicroblocks.filter(mb => mb.title.trim() !== '').map(mb => ({ title: mb.title.trim(), done: !!mb.done })); // V40.51.0: guarda o feito
 
     if (currentBlId) {
@@ -8725,8 +8724,18 @@ window.saveBacklogForm = function() {
             else if (!(fazSharedColId(item.columnId) && item.goalId && !goalById(item.goalId))) delete item.goalId; // V40.34.0 (V40.47.0: a meta de quem é dono da lista compartilhada, que não existe aqui, fica)
             item.microblocks = validMbs;
             if (currentBlColor) item.color = currentBlColor; else delete item.color; // V40.9.0
+            if (destCol && destCol !== getItemColumn(item)) { // V40.53.0: a Lista mudou
+                const before = item.id;
+                backlogDb.splice(backlogDb.indexOf(item), 1);
+                if (fazMoveTaskTo(item, destCol)) blSearchKeep.delete(before);
+                let last = -1; // no fim da lista nova
+                backlogDb.forEach((x, i) => { if (getItemColumn(x) === destCol) last = i; });
+                backlogDb.splice(last + 1 || backlogDb.length, 0, item);
+                if (blSearchQ) blSearchKeep.add(item.id);
+            }
+            savedId = item.id;
         }
-        showToast('Tarefa atualizada!');
+        if (!quiet) showToast('Tarefa atualizada!');
     } else {
         const newId = 'bl_' + Date.now();
         if (blSearchQ) blSearchKeep.add(newId); // V40.39.0: criado durante a busca aparece mesmo sem bater com ela
@@ -8737,13 +8746,15 @@ window.saveBacklogForm = function() {
             microblocks: validMbs,
             ...(currentBlColor ? { color: currentBlColor } : {}), // V40.9.0
             ...(goalKeep(currentBlGoalId) ? { goalId: currentBlGoalId } : {}), // V40.34.0
-            columnId: activeColumnId || 'col_geral'  // V40.5.0: nova tarefa nasce na coluna ativa
+            columnId: destCol || activeColumnId || 'col_geral'  // V40.5.0: nova tarefa nasce na coluna ativa (V40.53.0: ou na Lista escolhida)
         });
-        showToast('Tarefa adicionada!');
+        savedId = newId;
+        if (!quiet) showToast('Tarefa adicionada!');
     }
     
     saveBacklog();
     closeBacklogForm();
+    return savedId;
 }
 
 // V40.3.5: deletar tarefa com modal de confirmação (igual Rotinas).
@@ -8821,7 +8832,7 @@ window.openColumnMenuFromHeader = function() {
     const col = backlogColumnsDb.find(c => c.id === activeColumnId);
     if (!col) return;
     
-    document.getElementById('column-menu-title').innerText = col.name;
+    document.getElementById('column-menu-title').textContent = col.name; // V40.53.0: textContent (o mesmo na tela; o jsdom dos testes não tem innerText)
     columnMenuPosUi(); // V40.33.0
     _colMenuMoves = 0;
     
@@ -8964,64 +8975,6 @@ window.confirmDeleteColumn = function() {
 
 window.cancelDeleteColumn = function() {
     hideModal('column-delete-modal');
-};
-
-// =====================================================
-// V40.5.1 — MOVER CARD PRA OUTRA LISTA
-// =====================================================
-let _moveCardPendingId = null;
-
-window.openMoveCardModal = function(cardId) {
-    const card = backlogDb.find(c => c.id === cardId);
-    if (!card) return;
-    
-    _moveCardPendingId = cardId;
-    const currentColId = getItemColumn(card);
-    
-    // M2: opções = todas colunas EXCETO a atual
-    const others = backlogColumnsDb.filter(c => c.id !== currentColId);
-    if (others.length === 0) {
-        showToast('Não há outras listas pra mover.');
-        return;
-    }
-    
-    document.getElementById('column-move-subtitle').innerText = `"${card.title}" pra qual lista?`;
-    
-    const optionsEl = document.getElementById('column-move-options');
-    const btn = col => `
-        <button onclick="confirmMoveCard('${col.id}')" class="w-full flex items-center gap-3 py-3 px-4 rounded-xl bg-zinc-50 border border-zinc-200 text-zinc-800 font-bold text-sm hover:bg-zinc-100 active:scale-[0.98] transition">
-            <i class="ph-fill ph-list-dashes text-lg text-app-focus"></i>
-            <span class="truncate">${escapeHtml(col.name)}</span>
-        </button>`;
-    // V40.48.0: separadas por quadro (as do quadro aberto primeiro); com tudo num quadro só, sem os títulos
-    const st = blState(), cur = blCur(st.Q), byBoard = {};
-    others.forEach(c => { const b = blBoardOf(c, st.Q); (byBoard[b] = byBoard[b] || []).push(c); });
-    const order = [cur, ''].concat((st.Q || []).map(q => q.id)).filter((b, i, a) => a.indexOf(b) === i && byBoard[b]);
-    const multi = order.length > 1 || order[0] !== cur;
-    const title = b => b === cur ? 'Neste quadro' : !b ? 'Pessoal' : 'Quadro ' + (((st.Q || []).find(q => q.id === b) || {}).nome || '');
-    optionsEl.innerHTML = order.map(b => (multi ? `<p class="text-[10px] font-bold text-zinc-400 uppercase tracking-wider px-1 pt-2 first:pt-0">${escapeHtml(title(b))}</p>` : '') + byBoard[b].map(btn).join('')).join('');
-    
-    showModal('column-move-modal');
-};
-
-window.confirmMoveCard = function(destColId) {
-    if (!_moveCardPendingId) return;
-    const card = backlogDb.find(c => c.id === _moveCardPendingId);
-    if (card) {
-        const other = fazMoveTaskTo(card, destColId); // V40.47.0: lista de outra conta = tarefa nova lá
-        saveBacklog();
-        if (other) undoNameStep('Tarefa movida de lista');
-        const destCol = backlogColumnsDb.find(c => c.id === destColId);
-        showToast(`Movido pra ${destCol ? destCol.name : 'lista'}!`);
-    }
-    _moveCardPendingId = null;
-    hideModal('column-move-modal');
-    renderBacklog();
-};
-
-window.cancelMoveCard = function() {
-    _moveCardPendingId = null;
-    hideModal('column-move-modal');
 };
 
 // =====================================================
@@ -9258,7 +9211,7 @@ window.confirmQuadroName = function() {
         _boardAfterNew = false;
         if (mode === 'create' && r.id) {
             const go = () => {
-                if (fromTabs) blSetBoard(r.id); // abre o quadro novo (vazio: "Nova lista" ou "Trazer uma lista")
+                if (fromTabs) blOpenBoard(r.id); // abre o quadro novo (vazio: "Nova lista" ou "Trazer uma lista"; V40.53.0: veio do "+ Quadro" da lista dos quadros)
                 else if (col) { _shareColId = col; _shareMode = 'mover'; renderShareList(); showModal('share-list-modal'); } // veio do Mudar de quadro: volta pra escolher
             };
             // V40.48.0: com a janelinha (e o campo com foco) aberta, a releitura dos quadros que o criar pede fica pra depois;
@@ -9318,26 +9271,6 @@ function blSyncBoard(st) {
     if (cols.some(c => c.id === activeColumnId)) _blBoardCol[cur] = activeColumnId;
     return cols;
 }
-// A linha de abas: Pessoal, cada quadro (o aberto com os 3 pontinhos: pessoas, nome, apagar) e o "+ Quadro".
-function renderBoardTabs(st) {
-    const box = document.getElementById('qb-tabs');
-    if (!box) return;
-    st = st || blState();
-    const cur = blCur(st.Q), Q = st.Q || [];
-    const tab = (id, nome, ico, sub) => {
-        const on = id === cur;
-        // V40.49.0: o botão de compartilhar (era ⋯): abre a janelinha do quadro (pessoas, nome, sair/apagar)
-        const opt = on && id ? `<button type="button" class="qb-opt" onclick="blBoardOptions('${id}')" aria-label="Compartilhar o quadro ${escapeHtml(nome)} (pessoas, nome e apagar)" title="Compartilhar: pessoas, nome e apagar"><i class="ph-bold ph-share-network"></i></button>` : '';
-        return `<span class="qb-tab-wrap${on ? ' on' : ''}" data-board="${id}"><button type="button" role="tab" aria-selected="${on}" class="qb-tab" onclick="blSetBoard('${id}')" title="${escapeHtml(sub)}"><i class="ph-bold ${ico}"></i><span class="qb-name">${escapeHtml(nome)}</span></button>${opt}</span>`;
-    };
-    let html = tab('', 'Pessoal', 'ph-user', 'Suas listas sem quadro');
-    Q.forEach(q => { html += tab(q.id, q.nome, blBoardShared(q) ? 'ph-users-three' : 'ph-kanban', blBoardShared(q) ? 'Compartilhado: ' + qdPeople(q.membros.length) : 'Só seu'); });
-    if (!st.Q && cur) html += tab(cur, 'Quadro', 'ph-kanban', ''); // ainda carregando os nomes
-    html += `<button type="button" class="qb-new" onclick="blNewBoard()" aria-label="Novo quadro" title="Novo quadro"><i class="ph-bold ph-plus"></i>Quadro</button>`;
-    box.innerHTML = html;
-    const on = box.querySelector('.qb-tab-wrap.on'); // a aba aberta fica à vista
-    if (on && (on.offsetLeft < box.scrollLeft || on.offsetLeft + on.offsetWidth > box.scrollLeft + box.clientWidth)) box.scrollLeft = Math.max(0, on.offsetLeft - 16);
-}
 window.blSetBoard = function(id) {
     const st = blState();
     id = id && (!st.Q || st.Q.some(q => q.id === id)) ? id : '';
@@ -9350,18 +9283,6 @@ window.blSetBoard = function(id) {
     _blLastCol = activeColumnId;
     renderBacklog();
 };
-// Quadro sem lista: o cabeçalho diz o nome do quadro e esconde o que é de lista.
-function blEmptyUi(empty, st) {
-    ['backlog-search-btn', 'backlog-column-menu-btn', 'backlog-new-task-btn', 'backlog-count'].forEach(id => { const el = document.getElementById(id); if (el) el.classList.toggle('hidden', empty); });
-    const zb = document.getElementById('backlog-zoom-btn');
-    if (zb && zb.parentElement) zb.parentElement.classList.toggle('hidden', empty);
-    if (!empty) return;
-    const q = (st.Q || []).find(x => x.id === blCur(st.Q));
-    const t = document.getElementById('backlog-column-title');
-    if (t) t.textContent = q ? q.nome : 'Quadro';
-    const sh = document.getElementById('backlog-column-shared');
-    if (sh) sh.classList.add('hidden');
-}
 function blEmptyHtml(st) {
     const q = (st.Q || []).find(x => x.id === blCur(st.Q)), nome = q ? q.nome : 'este quadro';
     const mine = backlogColumnsDb.some(c => !fazSharedColId(c.id) && !c.isDefault && c.id !== 'col_geral' && blBoardOf(c, st.Q) !== blCur(st.Q));
@@ -9385,7 +9306,7 @@ function blBoardsChanged() {
     if (colDrag || _dragState) return;
     const sheet = document.getElementById('list-sheet');
     if (sheet && !sheet.classList.contains('translate-y-full') && activeListTab === 'backlog') renderBacklog();
-    else renderBoardTabs(st);
+    else listTopSync(); // V40.53.0: as abas saíram (o nome do quadro no topo)
 }
 window.blBoardOptions = function(id) { openBoardModal(id); }; // V40.49.0: pessoas, nome, sair/apagar, ali mesmo
 let _boardAfterNew = false;
@@ -9432,14 +9353,12 @@ window.openHub = function() {
 window.showHub = function() {
     hubVia = true;
     ['assistant', 'backlog', 'routines', 'notes', 'financial', 'goals'].forEach(t => { const v = document.getElementById(`view-${t}`); if (v) v.classList.add('hidden'); });
-    if (typeof closeBacklogZoomMenu === 'function') { try { closeBacklogZoomMenu(); } catch (e) {} }
+    if (typeof blAddClose === 'function') blAddClose(true); // V40.53.0
     const hub = document.getElementById('view-hub');
     hub.classList.remove('hidden');
     hub.classList.add('flex');
     hub.scrollTop = 0;
-    document.getElementById('list-tabs').classList.add('hidden');
-    document.getElementById('list-menu-btn').classList.add('hidden');
-    document.getElementById('hub-title').classList.remove('hidden');
+    listTopSync(); // V40.53.0: "Menu" e o X (as pílulas saíram)
     renderHub();
 };
 function hideHub() {
@@ -9447,11 +9366,10 @@ function hideHub() {
     if (!hub || hub.classList.contains('hidden')) return;
     hub.classList.add('hidden');
     hub.classList.remove('flex');
-    document.getElementById('list-tabs').classList.remove('hidden');
-    document.getElementById('list-menu-btn').classList.remove('hidden');
-    document.getElementById('hub-title').classList.add('hidden');
+    listTopSync();
 }
-window.hubGo = function(tab) { hideHub(); switchListTab(tab); };
+// V40.53.0: Quadros, do Menu, abre a lista dos quadros (escolha dele: "quando for nos quadros mostra a lista de quadros")
+window.hubGo = function(tab) { if (tab === 'backlog') blView = 'boards'; hideHub(); switchListTab(tab); };
 // V40.49.0: Relatórios, Tags e Config (telas cheias à parte) também saem do menu; o voltar delas volta pra ele.
 window.hubOpen = function(kind) {
     if (kind === 'config') {
@@ -9593,13 +9511,18 @@ function fxDurOptHtml(it) {
         `<b>${escapeHtml(it.label)}</b><span>${escapeHtml(it.note || '')}</span></button>`;
 }
 function fxOptHtml(it) {
+    if (it.hdr) return `<p class="fx-hdr">${escapeHtml(it.hdr)}</p>`; // V40.53.0: título de um grupo (a Lista da Ficha: os quadros)
+    if (it.seg) { // V40.53.0: uma linha com botões lado a lado (o "Listas na tela: 1 | 2" do ⋯ do quadro)
+        return `<div class="fx-opt fx-segrow">${it.ic ? `<i class="${it.ic} fx-oi" aria-hidden="true"></i>` : ''}<span class="fx-ot">${escapeHtml(it.label)}</span>` +
+            `<span class="fx-seg" role="radiogroup" aria-label="${escapeHtml(it.label)}">${it.seg.map(o => `<button type="button" data-fx-k="${escapeHtml(o.k)}" role="radio" aria-checked="${!!o.on}" class="${o.on ? 'on' : ''}">${escapeHtml(o.label)}</button>`).join('')}</span></div>`;
+    }
     const lead = it.ic ? `<i class="${it.ic} fx-oi" aria-hidden="true"></i>`
         : it.dot ? `<span class="fx-dot" style="background:${escapeHtml(it.dot)}" aria-hidden="true"></span>`
         : it.emoji ? `<span class="fx-oe" aria-hidden="true">${escapeHtml(it.emoji)}</span>`
         : it.none ? '<i class="ph ph-prohibit fx-no" aria-hidden="true"></i>' : '';
     const pick = typeof it.on === 'boolean';
     return `<button type="button" class="fx-opt${it.danger ? ' danger' : ''}${it.add ? ' add' : ''}" data-fx-k="${escapeHtml(it.k)}"${pick ? ` role="radio" aria-checked="${it.on}"` : ''}>` +
-        `${lead}<span class="fx-ot">${escapeHtml(it.label)}</span>${it.on ? '<i class="ph-bold ph-check fx-tk" aria-hidden="true"></i>' : ''}</button>`;
+        `${lead}<span class="fx-ot">${escapeHtml(it.label)}${it.sub ? `<span class="fx-os">${escapeHtml(it.sub)}</span>` : ''}</span>${it.on ? '<i class="ph-bold ph-check fx-tk" aria-hidden="true"></i>' : ''}</button>`;
 }
 function fxColorGridHtml(cur) {
     cur = fazCardColor(cur);

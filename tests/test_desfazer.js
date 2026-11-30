@@ -240,8 +240,8 @@ const UID = '11111111-1111-1111-1111-111111111111';
   // mover de lista
   fresh();
   const mv = D0[0];
-  ev(`_moveCardPendingId = ${JSON.stringify(mv)}`); w.confirmMoveCard(BETA); await tick();
-  ok(task(mv).columnId === BETA && steps().join() === 'Tarefa movida de lista', 'mover pra outra lista: "Tarefa movida de lista"');
+  ev(`moveBacklogCardTo(${JSON.stringify(mv)}, ${JSON.stringify(BETA)}, null)`); await tick(); // V40.53.0: o Mover saiu; arrastar pra outra lista
+  ok(task(mv).columnId === BETA && steps().join() === 'Tarefa movida de lista', 'mover pra outra lista (arrastando): "Tarefa movida de lista"');
   w.fazUndo(); await tick();
   ok((task(mv).columnId || 'col_geral') === 'col_1700000009000' && JSON.stringify(colIds('col_1700000009000')) === JSON.stringify(D0), 'Desfazer: volta pra lista DELTA, no mesmo lugar');
   fresh();

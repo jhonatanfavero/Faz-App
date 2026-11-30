@@ -245,17 +245,16 @@
         </div>
 
         <div id="list-sheet" class="absolute bottom-0 left-0 w-full bg-white border-t border-zinc-200 rounded-t-[32px] p-6 z-50 transform translate-y-full transition-transform duration-300 ease-[cubic-bezier(0.16,1,0.3,1)] h-full flex flex-col">
-            <!-- V40.3.7: barra superior com botão X pra fechar. Cor do tema, sem fundo. Conteúdo abaixo, sem sobreposição.
-                 V40.48.0: à esquerda, o "Menu" (volta pro menu grande; o voltar do celular faz o mesmo) ou, no menu, o título
-                 V40.51.0: some (junto com as abas) enquanto um formulário está aberto: a Ficha tem o ← dela (style.css, .fx-open) -->
-            <div id="list-topbar" class="flex items-center gap-2 -mt-2 mb-2 shrink-0">
-                <button id="list-menu-btn" data-voltar="menu" onclick="showHub()" aria-label="Voltar pro menu" title="Menu" class="h-9 pl-2 pr-3 flex items-center gap-1.5 rounded-full text-zinc-700 text-sm font-bold hover:bg-zinc-100 transition active:scale-95">
-                    <i class="ph-bold ph-squares-four text-lg text-app-focus"></i> Menu
-                </button>
-                <h2 id="hub-title" class="hidden pl-1 text-lg font-bold text-zinc-900">Menu</h2>
-                <button data-voltar="fechar" onclick="closeAllSheets()" aria-label="Fechar" class="ml-auto w-9 h-9 flex items-center justify-center text-app-focus hover:bg-zinc-100 rounded-full transition active:scale-90">
-                    <i class="ph-bold ph-x text-lg"></i>
-                </button>
+            <!-- V40.53.0: TOPO SÓ COM O ← (escolha dele em 29/11: "Sim, todas iguais"; eram o "Menu", o X e a fileira de abas).
+                 Nas telas do Menu: ← (do quadro volta pra lista dos quadros; das outras, pro Menu), o nome da tela e, no quadro, o ⋯
+                 dele (buscar, 1 ou 2 listas, nova lista, compartilhar, arquivados); na lista dos quadros, o "+ Quadro". No Menu: o
+                 título e o X. Desenhado pelo listTopSync() (app.js). Some com um formulário aberto (a Ficha tem o ← dela; .fx-open) -->
+            <div id="list-topbar" class="lt-bar shrink-0">
+                <button id="list-menu-btn" type="button" data-voltar="menu" onclick="listBack()" aria-label="Voltar" title="Voltar" class="lt-back hidden"><i class="ph-bold ph-arrow-left"></i></button>
+                <h2 id="list-title" class="lt-title">Menu</h2>
+                <button id="qb-new-btn" type="button" onclick="blNewBoard()" class="lt-new hidden"><i class="ph-bold ph-plus"></i>Quadro</button>
+                <button id="board-more-btn" type="button" onclick="openBoardMenu()" aria-label="Opções do quadro" aria-haspopup="dialog" title="Opções do quadro" class="lt-more hidden"><i class="ph-bold ph-dots-three"></i></button>
+                <button id="list-close-btn" type="button" data-voltar="fechar" onclick="closeAllSheets()" aria-label="Fechar" class="lt-x"><i class="ph-bold ph-x"></i></button>
             </div>
 
             <!-- V40.48.0: MENU GRANDE. O botão dos itens ("60 itens") abre aqui: uma grade com Quadros, Rotinas, Notas,
@@ -263,31 +262,6 @@
             <div id="view-hub" class="hidden flex-1 flex-col min-h-0 overflow-y-auto no-scrollbar pb-2">
                 <!-- V40.49.0: 9 botões, 3 por linha, no meio da tela (Relatórios, Tags e Config entraram aqui) -->
                 <div id="hub-grid" class="grid grid-cols-3 gap-2.5 my-auto"></div>
-            </div>
-
-            <!-- V40.1: Super Gabinete - Pills de navegação entre abas -->
-            <div id="list-tabs" class="flex gap-1 bg-zinc-100 p-1 rounded-xl mb-4 shrink-0">
-                <!-- V40.20.0: Assistente, a primeira aba (só o ícone, pra caber 5 abas na tela do celular) -->
-                <button id="btn-list-assistant" onclick="switchListTab('assistant')" aria-label="Assistente" title="Assistente" class="flex-none w-9 py-1.5 rounded-lg text-zinc-500 hover:text-zinc-700 hover:bg-zinc-200/50 text-xs font-bold transition border border-transparent flex items-center justify-center gap-1">
-                    <i class="ph-fill ph-sparkle text-sm"></i>
-                </button>
-                <button id="btn-list-backlog" onclick="switchListTab('backlog')" class="flex-1 py-1.5 rounded-lg bg-white shadow-sm text-zinc-800 text-xs font-bold transition border border-black/5 flex items-center justify-center gap-1">
-                    <i class="pill-ico ph ph-kanban text-sm"></i> Quadros
-                </button>
-                <button id="btn-list-routines" onclick="switchListTab('routines')" class="flex-1 py-1.5 rounded-lg text-zinc-500 hover:text-zinc-700 hover:bg-zinc-200/50 text-xs font-bold transition border border-transparent flex items-center justify-center gap-1">
-                    <i class="pill-ico ph ph-arrows-clockwise text-sm"></i> Rotinas
-                </button>
-                <button id="btn-list-notes" onclick="switchListTab('notes')" class="flex-1 py-1.5 rounded-lg text-zinc-500 hover:text-zinc-700 hover:bg-zinc-200/50 text-xs font-bold transition border border-transparent flex items-center justify-center gap-1">
-                    <i class="pill-ico ph ph-note text-sm"></i> Notas
-                </button>
-                <!-- V40.4.1: 4ª aba Finanças -->
-                <button id="btn-list-financial" onclick="switchListTab('financial')" class="flex-1 py-1.5 rounded-lg text-zinc-500 hover:text-zinc-700 hover:bg-zinc-200/50 text-xs font-bold transition border border-transparent flex items-center justify-center gap-1">
-                    <i class="pill-ico ph ph-currency-circle-dollar text-sm"></i> Finanças
-                </button>
-                <!-- V40.21.0: Metas (só o ícone, como o Assistente, pra caber 6 abas na tela do celular) -->
-                <button id="btn-list-goals" onclick="switchListTab('goals')" aria-label="Metas" title="Metas" class="flex-none w-9 py-1.5 rounded-lg text-zinc-500 hover:text-zinc-700 hover:bg-zinc-200/50 text-xs font-bold transition border border-transparent flex items-center justify-center gap-1">
-                    <i class="ph-bold ph-target text-sm"></i>
-                </button>
             </div>
 
             <!-- V40.20.0: Assistente (versão padrão: lê os dados do aparelho e responde com frases prontas; o "cérebro" é o assistente.js) -->
@@ -313,49 +287,16 @@
             <!-- V40.5.0: KANBAN — sub-view 1 vira container horizontal de colunas -->
             <div id="view-backlog" class="flex-1 flex flex-col min-h-0 bg-zinc-50/50 overflow-hidden">
                 
-                <!-- Sub-view 1: KANBAN — cabeçalho fixo + scroll horizontal de colunas -->
-                <div id="backlog-list-view" class="flex-1 flex flex-col min-h-0">
+                <!-- V40.53.0: A LISTA DOS QUADROS (Quadros, do Menu): Pessoal e cada quadro, com o número de listas e de tarefas;
+                     tocar abre o quadro. Desenhada pelo renderBoardsList() (app.js). -->
+                <div id="qb-list-view" class="hidden flex-1 flex-col min-h-0 overflow-y-auto no-scrollbar">
+                    <div id="qb-rows" class="qbl"></div>
+                </div>
 
-                    <!-- V40.48.0: QUADROS COM ABAS. "Pessoal" (as listas sem quadro, com a Geral), cada quadro da conta e o
-                         "+ Quadro". Cada aba mostra só as listas dela. Desenhado pelo renderBoardTabs() (app.js). -->
-                    <div id="qb-tabs" role="tablist" aria-label="Quadros" class="flex items-center gap-1.5 overflow-x-auto no-scrollbar shrink-0 px-4 pt-3"></div>
-                    
-                    <!-- Header do kanban (botão Nova Lista + indicador) -->
-                    <!-- V40.5.1-fix1: pb-0 (era pb-2) pra reduzir gap entre título e dots/cards -->
-                    <div class="flex items-center justify-between shrink-0 px-4 pt-4 pb-0">
-                        <!-- V40.33.0: segurar o nome da lista e arrastar pro lado muda ela de lugar -->
-                        <div id="backlog-column-head" class="flex items-center gap-2 min-w-0 select-none">
-                            <h2 class="text-lg font-bold text-zinc-900 truncate" id="backlog-column-title">Geral</h2>
-                            <!-- V40.47.0: lista compartilhada (sua num quadro, ou de outra pessoa com você) -->
-                            <span id="backlog-column-shared" class="hidden shrink-0 text-app-focus" role="img" aria-label="Lista compartilhada" title="Lista compartilhada"><i class="ph-fill ph-users-three text-base"></i></span>
-                            <span class="bg-zinc-100 text-zinc-500 text-[10px] font-bold px-2 py-1 rounded uppercase tracking-wider shrink-0" id="backlog-count">0</span>
-                        </div>
-                        <div class="flex items-center gap-2 shrink-0">
-                            <!-- V40.39.0: busca nas listas (nome, checklist e tag): cada lista mostra só os cartões que batem -->
-                            <button onclick="openBacklogSearch()" id="backlog-search-btn" aria-label="Buscar nas listas" title="Buscar nas listas" class="w-8 h-8 flex items-center justify-center bg-zinc-100 text-zinc-600 rounded-lg hover:bg-zinc-200 active:scale-95 transition"><i class="ph ph-magnifying-glass text-lg"></i></button>
-                            <!-- V40.16.0: a lupa abre o menu de zoom (1, 1½, 2 ou 3 listas por tela); a pinça faz o mesmo, um nível por gesto -->
-                            <div class="relative">
-                                <button onclick="toggleBacklogZoomMenu()" id="backlog-zoom-btn" aria-label="Zoom das listas" aria-haspopup="true" aria-expanded="false" title="Zoom das listas (uma por tela)" class="relative w-8 h-8 flex items-center justify-center bg-zinc-100 text-zinc-600 rounded-lg hover:bg-zinc-200 active:scale-95 transition"><i class="ph ph-magnifying-glass-minus text-lg"></i></button>
-                                <div id="backlog-zoom-menu" class="zoom-menu hidden" role="menu" aria-label="Zoom das listas">
-                                    <p class="zoom-menu-title">Listas por tela</p>
-                                    <div class="zoom-menu-opts">
-                                        <button type="button" role="menuitemradio" aria-checked="true" data-zoom="1" onclick="chooseBacklogZoom(1)">1</button>
-                                        <button type="button" role="menuitemradio" aria-checked="false" data-zoom="1.5" onclick="chooseBacklogZoom(1.5)">1½</button>
-                                        <button type="button" role="menuitemradio" aria-checked="false" data-zoom="2" onclick="chooseBacklogZoom(2)">2</button>
-                                        <button type="button" role="menuitemradio" aria-checked="false" data-zoom="3" onclick="chooseBacklogZoom(3)">3</button>
-                                    </div>
-                                    <p class="zoom-menu-hint">ou faça pinça com dois dedos nas listas</p>
-                                </div>
-                            </div>
-                            <button onclick="openColumnMenuFromHeader()" id="backlog-column-menu-btn" aria-label="Opções da lista" class="w-8 h-8 flex items-center justify-center bg-zinc-100 text-zinc-600 rounded-lg hover:bg-zinc-200 transition active:scale-90">
-                                <i class="ph-bold ph-dots-three-vertical text-base"></i>
-                            </button>
-                            <button onclick="promptCreateColumn()" aria-label="Nova lista" class="w-8 h-8 flex items-center justify-center bg-app-focus text-white rounded-lg hover:opacity-90 transition active:scale-90 shadow-sm">
-                                <i class="ph-bold ph-plus text-base"></i>
-                            </button>
-                        </div>
-                    </div>
-                    
+                <!-- Sub-view 1: o QUADRO (V40.5.0 kanban; V40.53.0, no jeito do Trello: uma lista e a beiradinha da próxima, ou 2
+                     inteiras; cada lista com o nome, o número e o ⋯ em cima e o "+ Adicionar cartão" no fim). O cabeçalho
+                     (nome da lista, lupa, zoom, ⋮, +), as bolinhas, as abas dos quadros e o "+ Nova Tarefa" saíram. -->
+                <div id="backlog-list-view" class="flex-1 flex flex-col min-h-0">
                     <!-- V40.39.0: busca nas listas. Filtra as próprias listas (nome, checklist e tag, sem acento: as mesmas regras da
                          busca da agenda); as bolinhas viram o número de achados de cada lista. O X (e o voltar) limpa e fecha. -->
                     <div id="bl-search-row" class="hidden shrink-0 px-4 pt-2.5">
@@ -367,22 +308,9 @@
                         </div>
                     </div>
 
-                    <!-- V40.5.0: Indicadores de coluna (dots) + nome -->
-                    <!-- V40.5.1-fix1: py-1 (era py-2) pra reduzir gap -->
-                    <div id="backlog-column-dots" class="flex items-center justify-center gap-1.5 shrink-0 py-1 px-4 overflow-x-auto no-scrollbar">
-                        <!-- dots preenchidos por renderBacklog() -->
-                    </div>
-                    
-                    <!-- V40.5.1-fix1: wrapper sem -mx-6, coluna agora é w-full, respeita o p-6 da sheet
-                         igual outras abas (Rotinas/Notas/Finanças). Beiradinha removida (B). -->
-                    <div id="backlog-columns-wrapper" class="flex-1 flex overflow-x-auto overflow-y-hidden snap-x snap-mandatory no-scrollbar min-h-0">
+                    <div id="backlog-columns-wrapper" class="bl-board flex-1 flex overflow-x-auto overflow-y-hidden no-scrollbar min-h-0">
                         <!-- preenchido por renderBacklog() -->
                     </div>
-                    
-                    <!-- Botão "+ Nova Tarefa" — adiciona na coluna ativa (V40.48.0: some no quadro sem lista) -->
-                    <button id="backlog-new-task-btn" onclick="openBacklogForm()" class="mx-4 mb-4 mt-2 w-auto py-2.5 rounded-xl border-2 border-dashed border-zinc-300 text-zinc-500 text-sm font-bold hover:bg-zinc-100 hover:border-zinc-400 hover:text-zinc-700 transition flex items-center justify-center gap-2 active:scale-[0.98] shrink-0">
-                        <i class="ph ph-plus text-base"></i> Nova Tarefa
-                    </button>
                 </div>
 
                 <!-- Sub-view 2: Formulário criar/editar (igual padrão Rotinas)
@@ -404,6 +332,10 @@
                         <div class="fx-card">
                             <!-- V40.52.0: sem Duração. A tarefa das Listas não tem tempo; ele é pedido quando ela vai pra um
                                  horário da agenda ("Quanto tempo?"). Na sublista ela entra sem tempo nenhum. -->
+                            <!-- V40.53.0: a Lista (o Mover saiu do cartão: arrastar muda de lista no quadro aberto; aqui, até pra outro quadro) -->
+                            <button type="button" onclick="blPickList()" aria-haspopup="dialog" class="fx-row">
+                                <i class="ph ph-kanban fx-ic" aria-hidden="true"></i><span class="fx-lb">Lista</span><span id="bl-form-list-val" class="fx-val"><span class="fx-vt">Geral</span></span><i class="ph-bold ph-caret-right fx-car" aria-hidden="true"></i>
+                            </button>
                             <button type="button" onclick="blPickTag()" aria-haspopup="dialog" class="fx-row">
                                 <i class="ph ph-tag fx-ic" aria-hidden="true"></i><span class="fx-lb">Tag</span><span id="bl-form-tag-val" class="fx-val"><span class="fx-vt">Nenhuma</span></span><i class="ph-bold ph-caret-right fx-car" aria-hidden="true"></i>
                             </button>
@@ -436,7 +368,9 @@
                     </div>
 
                     <!-- V40.5.1-fix13: footer shrink-0 em vez de absolute bottom-0 (fix de teclado cobrindo input ativo) -->
-                    <div class="fx-foot">
+                    <!-- V40.53.0: + Agendar (a mãozinha do cartão some com 2 listas na tela): salva e põe a tarefa na mão -->
+                    <div class="fx-foot fx-foot2">
+                        <button type="button" onclick="blFormSchedule()" class="fx-sched"><i class="ph-fill ph-hand-tap" aria-hidden="true"></i>Agendar</button>
                         <button type="button" onclick="saveBacklogForm()" class="fx-save">Salvar</button>
                     </div>
                 </div>
@@ -1385,18 +1319,6 @@
             </div>
         </div>
 
-        <!-- V40.5.1: MODAL MOVER CARD PRA OUTRA LISTA -->
-        <div id="column-move-modal" class="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 w-[85%] max-w-[340px] bg-white rounded-3xl p-6 shadow-[0_20px_50px_rgba(0,0,0,0.3)] z-[60] hidden flex-col border border-zinc-100 transition-all duration-300">
-            <h3 class="text-base font-bold text-zinc-900 mb-2 text-center">Mover pra...</h3>
-            <p class="text-xs text-zinc-500 text-center mb-4" id="column-move-subtitle">Escolha a lista de destino</p>
-            <div id="column-move-options" class="flex flex-col gap-2 max-h-[50vh] overflow-y-auto no-scrollbar">
-                <!-- opções preenchidas por openMoveCardModal() -->
-            </div>
-            <button data-voltar onclick="cancelMoveCard()" class="w-full py-3 rounded-xl bg-zinc-100 text-zinc-600 font-bold text-sm hover:bg-zinc-200 transition mt-3">
-                Cancelar
-            </button>
-        </div>
-
         <!-- V40.5.0: MODAL APAGAR LISTA (kanban) — confirmação robusta com nome + nº tarefas -->
         <div id="column-delete-modal" class="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 w-[85%] max-w-[340px] bg-white rounded-3xl p-6 shadow-[0_20px_50px_rgba(0,0,0,0.3)] z-[60] hidden flex-col border border-zinc-100 transition-all duration-300">
             <div class="w-12 h-12 rounded-full bg-red-50 text-red-500 flex items-center justify-center mx-auto mb-3"><i class="ph ph-warning text-2xl"></i></div>
@@ -1719,7 +1641,7 @@
         <!-- V40.5.1-fix9: badge de versão pra debug. Fica MUITO pequeno no canto inferior direito,
              permitindo verificar SEMPRE qual versão do app está rodando. Se aparecer 'fix9' mas
              user reclama de bug antigo = cache não atualizou. -->
-        <div class="absolute bottom-1 right-2 text-[8px] text-zinc-300 font-mono z-[5] pointer-events-none select-none">v40.52.0</div>
+        <div class="absolute bottom-1 right-2 text-[8px] text-zinc-300 font-mono z-[5] pointer-events-none select-none">v40.53.0</div>
 
     </div>
 
@@ -1730,5 +1652,13 @@
     <script src="assistente.js"></script>
     <script src="sync.js"></script>
     <script src="avisos.js"></script>
+    <!-- V40.53.0: segurando um cartão dos Quadros, embaixo: Arquivar e Excluir lado a lado (pedido dele em 29/11). E a faixa
+         na beirada do quadro (parado ali, o quadro anda uma lista). Ficam fora da moldura do app: a tela das Listas sobe com
+         transform e prenderia o "fixed" nela. O app.js põe a posição (blZonesShow, blEdgeMark). -->
+    <div id="bl-drop-zones" class="hidden" aria-hidden="true">
+        <div id="bl-drop-arq" class="bl-dz bl-dz-arq"><i class="ph ph-archive"></i><span>Arquivar</span></div>
+        <div id="bl-drop-exc" class="bl-dz bl-dz-exc"><i class="ph ph-trash"></i><span>Excluir</span></div>
+    </div>
+    <div id="bl-edge" class="hidden" aria-hidden="true"><i class="ph-bold ph-caret-right"></i></div>
 </body>
 </html>

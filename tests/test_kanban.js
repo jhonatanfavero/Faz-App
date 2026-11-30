@@ -807,7 +807,8 @@ server.storedSession = { access_token: 'tok', user: { id: UID, email: 'pessoa@te
     // 4) campo de arquivar: aparece ao arrastar um cartão
     ok(zone.classList.contains('hidden'), 'parado, o campo de arquivar não aparece');
     click(more(k3)); dragEv('dragstart', cardEl(k3)); await sleep(40);
-    ok(!zone.classList.contains('hidden') && zone.classList.contains('flex') && /Solte aqui pra arquivar/.test(zone.textContent) && !menu(), 'ao arrastar um cartão o campo "Solte aqui pra arquivar" aparece (e o menu aberto fecha)');
+    const zdel = $('drop-delete'); // V40.53.0: Excluir do lado
+    ok(!zone.classList.contains('hidden') && zone.classList.contains('flex') && /Arquivar/.test(zone.textContent) && !zdel.classList.contains('hidden') && /Excluir/.test(zdel.textContent) && !menu(), 'ao arrastar um cartão aparecem "Arquivar" e "Excluir" lado a lado (e o menu aberto fecha)');
     dragEv('dragover', listOf(col));
     ok(!!d.querySelector('.drop-line') && !zone.classList.contains('over'), 'em cima de uma lista vale a linha da lista');
     dragEv('dragover', zone);
@@ -827,6 +828,16 @@ server.storedSession = { access_token: 'tok', user: { id: UID, email: 'pessoa@te
     server.failNext = 1; server.log.length = 0;
     dragEv('dragstart', cardEl(k5)); await sleep(40); dragEv('drop', zone); await sleep(250);
     ok(T(k5).archived === false && !!cardEl(k5) && /Não foi possível salvar/.test($('toast').textContent), 'sem internet: o cartão volta pro quadro e a tela avisa');
+    // V40.53.0: Excluir (do lado do Arquivar): apaga na hora, e o Desfazer traz de volta
+    await sleep(60); server.log.length = 0;
+    dragEv('dragstart', cardEl(k5)); await sleep(40); dragEv('dragover', zdel);
+    ok(zdel.classList.contains('over') && !zone.classList.contains('over') && !d.querySelector('.drop-line'), 'em cima de Excluir: só ele acende');
+    dragEv('drop', zdel);
+    await waitFor(() => T(k5).deleted === true);
+    ok(T(k5).deleted === true && !cardEl(k5) && zdel.classList.contains('hidden') && zone.classList.contains('hidden') && /Tarefa excluída/.test($('toast').textContent), 'soltar em Excluir apaga a tarefa (sem perguntar) e os campos somem: "' + $('toast').textContent + '"');
+    ok(!$('undo-pill').classList.contains('hidden') && /Tarefa excluída/.test($('undo-pill').textContent), 'aparece o aviso com o Desfazer: "' + $('undo-pill').textContent.replace(/\s+/g, ' ').trim().slice(0, 40) + '"');
+    click($('undo-pill-undo')); await waitFor(() => T(k5).deleted === false);
+    ok(T(k5).deleted === false && !!cardEl(k5), 'o Desfazer traz de volta');
     click($('btn-archive')); click($('ar-list').querySelector(`[data-unarchive="tarefas|${k1}"]`)); click($('ar-list').querySelector(`[data-unarchive="tarefas|${k3}"]`));
     await waitFor(() => T(k1).archived === false && T(k3).archived === false);
     ok(!!cardEl(k1) && !!cardEl(k3), 'desarquivar devolve os dois cartões pro quadro');

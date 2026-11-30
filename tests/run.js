@@ -10,7 +10,7 @@ const SUITES = [
     ['App do celular + sincronização', 'test_app.js', [ROOT, DADOS]],
     ['Agenda na nuvem, blocos de 5 min, segurança, iOS', 'test_v408.js', [ROOT, DADOS]],
     ['Cor do cartão e Arquivados', 'test_v409.js', [ROOT, DADOS]],
-    ['Listas afastadas e arrastar entre listas', 'test_v4091.js', [ROOT, DADOS]],
+    ['Arrastar cartão entre listas (1 ou 2 na tela), Arquivar/Excluir e a beirada', 'test_v4091.js', [ROOT, DADOS]],
     ['Atualização de quem já sincronizava numa versão antiga', 'test_atualizacao.js', [ROOT, DADOS]],
     ['Rotinas, notas e finanças na nuvem (celular)', 'test_v4017.js', [ROOT, DADOS]],
     ['Tela do PC (kanban.html)', 'test_kanban.js', [ROOT, DADOS]],
@@ -64,6 +64,7 @@ const SUITES = [
     ['V40.51.1: o + da agenda na Ficha (Tipo, Duração, Tag, Meta, Período inteiro)', 'test_v40511.js', [ROOT, DADOS]],
     ['V40.51.2: o Editar da agenda e o Cartão da sublista na Ficha (sobem de baixo; a folha por cima)', 'test_v40512.js', [ROOT, DADOS]],
     ['V40.52.0: tarefas sem duração ("Quanto tempo?"), notas nos cartões, Semana em janela e arrastar o checklist (celular e PC)', 'test_v40520.js', [ROOT, DADOS]],
+    ['V40.53.0: Quadros no celular no jeito do Trello (topo só com o ←, lista dos quadros, Adicionar cartão no fim, a Ficha com Lista e Agendar)', 'test_v40530.js', [ROOT, DADOS]],
     ['Texto digitado nunca vira HTML', 'test_injecao.js', [ROOT]],
 ];
 // A versão tem que ser a mesma no selo do celular, no selo do PC, no cache do service worker, no backup e no package.json.

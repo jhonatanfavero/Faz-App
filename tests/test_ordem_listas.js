@@ -15,26 +15,32 @@ const waitFor = async (fn, ms = 9000) => { const t0 = Date.now(); while (Date.no
 const box = (left, top, width, height) => ({ left, top, width, height, right: left + width, bottom: top + height, x: left, y: top });
 const Z = box(0, 0, 0, 0);
 
-// Celular: quadro de 800×600 em (0,60). Afastado: listas de 150px com vão de 8px a partir de x=10 (o espaço tracejado
-// tem a largura que o app der; a lista que "saiu" não ocupa nada). Normal: 340px cada. O nome lá em cima fica em (16,20).
+// Celular: quadro de 800×600 em (0,60), as listas a partir de x=12 com vão de 8px (V40.53.0). 2 na tela (.bl-two):
+// 150px cada; 1 na tela: 340px. O espaço tracejado tem a largura que o app der; a lista que "saiu" não ocupa nada.
+// O nome de cada lista (V40.53.0: o nome lá em cima saiu; cada lista tem o dela) fica no topo da lista.
 function fakePhone(w) {
   const layout = (wr) => {
-    const zoom = wr.classList.contains('lists-zoom'), out = new Map();
-    let x = zoom ? 10 : 0;
+    const two = wr.classList.contains('bl-two'), out = new Map();
+    let x = 12;
     for (const ch of wr.children) {
       const gone = ch.classList.contains('bl-col-src-gone');
-      const wd = ch.classList.contains('zoom-col-slot') ? (parseFloat(ch.style.width) || 150) : gone ? 0 : zoom ? 150 : 340;
-      out.set(ch, { left: x - (wr.scrollLeft || 0), width: wd });
-      x += wd + (zoom && !gone ? 8 : 0);
+      const wd = ch.classList.contains('zoom-col-slot') ? (parseFloat(ch.style.width) || 150) : gone ? 0 : two ? 150 : 340;
+      out.set(ch, { left: x - (wr.scrollLeft || 0), width: wd, x });
+      x += wd + (!gone ? 8 : 0);
     }
     return out;
   };
+  // offsetLeft/offsetWidth das listas e o tamanho do quadro (o app usa pra andar de lista em lista)
+  Object.defineProperty(w.HTMLElement.prototype, 'offsetLeft', { configurable: true, get() { const wr = this.parentElement; if (!wr || wr.id !== 'backlog-columns-wrapper') return 0; const L = layout(wr).get(this); return L ? L.x : 0; } });
+  Object.defineProperty(w.HTMLElement.prototype, 'offsetWidth', { configurable: true, get() { const wr = this.parentElement; if (!wr || wr.id !== 'backlog-columns-wrapper') return 0; const L = layout(wr).get(this); return L ? L.width : 0; } });
+  const W0 = w.document.getElementById('backlog-columns-wrapper');
+  Object.defineProperty(W0, 'clientWidth', { configurable: true, get: () => 800 });
+  Object.defineProperty(W0, 'scrollWidth', { configurable: true, get: () => { let m = 0; layout(W0).forEach((L) => { m = Math.max(m, L.x + L.width); }); return Math.max(800, m + 18); } });
   // a rolagem do quadro para no começo, como no navegador (o jsdom deixaria ficar negativa)
   let sl = 0;
   Object.defineProperty(w.document.getElementById('backlog-columns-wrapper'), 'scrollLeft', { get: () => sl, set: (v) => { sl = Math.max(0, Number(v) || 0); }, configurable: true });
   w.Element.prototype.getBoundingClientRect = function () {
     if (this.id === 'backlog-columns-wrapper') return box(0, 60, 800, 600);
-    if (this.closest && this.closest('#backlog-column-head')) return box(16, 20, 150, 28);
     const wr = this.closest && this.closest('#backlog-columns-wrapper');
     if (!wr) return Z;
     const top = [...wr.children].find((ch) => ch === this || ch.contains(this));
@@ -58,7 +64,7 @@ function fakePhone(w) {
   const name = (id) => w.eval(`(backlogColumnsDb.find(c => c.id === '${id}') || {}).name`);
   const head = (id) => doc.querySelector(`#backlog-columns-wrapper > [data-column-id="${id}"] .zoom-col-head`);
   const fire = (target, type, pts) => { const e = new w.Event(type, { bubbles: true, cancelable: true }); e.touches = pts.map(([clientX, clientY]) => ({ clientX, clientY })); target.dispatchEvent(e); return e; };
-  const X = (i) => 10 + i * 158 + 75; // meio da i-ésima lista no afastado (sem rolar)
+  const X = (i) => 12 + i * 158 + 75; // meio da i-ésima lista com 2 na tela (sem rolar)
   const clean = () => !doc.querySelector('.bl-col-ghost') && !doc.querySelector('.zoom-col-slot') && !doc.querySelector('.bl-col-src, .bl-col-src-gone') && w.eval('colDrag === null');
   const undoLbl = () => $('undo-bar-msg') ? $('undo-bar-msg').textContent : '';
   fakePhone(w);
@@ -77,9 +83,9 @@ function fakePhone(w) {
   $('column-menu-right').click(); await sleep(30);
   let o1 = order();
   ok(o1.join() === [C0[1], C0[0], C0[2], C0[3], C0[4]].join() && saved().join() === o1.join(), 'Direita: a lista troca de lugar com a vizinha (e fica gravada)');
-  ok(w.eval('activeColumnId') === C0[0] && $('backlog-column-title').textContent === name(C0[0]), 'a lista ativa continua a mesma (o nome lá em cima não muda)');
+  ok(w.eval('activeColumnId') === C0[0], 'a lista ativa continua a mesma');
   ok(!$('column-menu-modal').classList.contains('hidden') && pos() === 'Posição 2 de 5' && !dis('column-menu-left') && !dis('column-menu-right'), 'o menu fica aberto, já com "Posição 2 de 5" e as duas setas valendo');
-  ok([...$('backlog-column-dots').children].map((b) => b.getAttribute('aria-label')).join() === o1.map((id) => 'Ir para ' + name(id)).join() && $('backlog-column-dots').children[1].className.includes('bg-app-focus'), 'as bolinhas seguem a ordem nova (a acesa é a 2ª)');
+  ok([...W().querySelectorAll('.bl-col')].map((el) => el.dataset.columnId).join() === o1.join(), 'o quadro já mostra a ordem nova');
   await sleep(30);
   ok($('undo-bar').classList.contains('hidden'), 'com o menu aberto a barrinha do Desfazer não aparece por cima do fundo escuro');
   for (let i = 0; i < 3; i++) { $('column-menu-right').click(); await sleep(20); }
@@ -97,7 +103,7 @@ function fakePhone(w) {
   w.eval(`backlogColumnsDb.sort((a, b) => ${JSON.stringify(C0)}.indexOf(a.id) - ${JSON.stringify(C0)}.indexOf(b.id)); saveBacklogColumns(); renderBacklog();`); await sleep(40);
   ok(order().join() === C0.join(), '(ordem original de volta)');
 
-  console.log('\nB) Afastado: segurar o título de uma lista e arrastar pro lado:');
+  console.log('\nB) 2 listas na tela: segurar o nome de uma lista e arrastar pro lado:');
   w.setBacklogZoom(2); await sleep(60);
   const prefs0 = [L('tb__lista_afastada'), L('tb__lista_zoom')].join();
   const h0 = head(C0[0]);
@@ -105,21 +111,34 @@ function fakePhone(w) {
   ok(w.eval('colDrag === null') && !doc.querySelector('.bl-col-ghost'), 'antes dos 400 ms nada acontece');
   await sleep(320);
   const g = doc.querySelector('.bl-col-ghost');
-  ok(!!g && g.classList.contains('lists-zoom') && !!g.querySelector('[data-column-id=""] .zoom-col-head') && W().querySelector(`[data-column-id="${C0[0]}"]`).classList.contains('bl-col-src'), 'segurou: a cópia da lista aparece (com o título) e a de origem fica apagada');
+  ok(!!g && g.classList.contains('bl-two') && !!g.querySelector('[data-column-id=""] .zoom-col-head') && W().querySelector(`[data-column-id="${C0[0]}"]`).classList.contains('bl-col-src'), 'segurou: a cópia da lista aparece (com o nome) e a de origem fica apagada');
   ok(!doc.querySelector(`.bl-col-ghost [data-bl-card="${w.eval('backlogDb[0].id')}"]`) && !g.querySelector('[onclick]') && !g.querySelector('[id]'), 'a cópia não tem id de lista nem de cartão (quem procura pelo id acha só o do quadro)');
   fire(h0, 'touchmove', [[X(2) + 10, 80]]); await sleep(30);
   const mid = w.eval('({ before: colDrag && colDrag.beforeId, has: colDrag && colDrag.hasTarget })');
   const slot = doc.querySelector('#backlog-columns-wrapper > .zoom-col-slot');
   ok(mid.has && mid.before === C0[3] && !!slot && slot.nextElementSibling.dataset.columnId === C0[3] && W().querySelector(`[data-column-id="${C0[0]}"]`).classList.contains('bl-col-src-gone'), 'arrastou duas listas pra direita: o espaço tracejado abre antes da 4ª e a de origem "sai"');
-  ok(parseFloat(g.style.top) === 54 && parseFloat(g.style.left) === 10 + (X(2) + 10 - X(0)), 'a cópia anda só na horizontal, junto com o dedo (e um pouco levantada)');
+  ok(parseFloat(g.style.top) === 54 && parseFloat(g.style.left) === 12 + (X(2) + 10 - X(0)), 'a cópia anda só na horizontal, junto com o dedo (e um pouco levantada)');
+  // V40.53.0: com a 1ª lista "saída" (largura zero), a distância entre a 1ª e a 2ª vira zero; o passo da beirada
+  // continua sendo uma lista (antes caía pra 1 px e o quadro mal andava)
+  ok(w.eval('blStep()') === 158, `com a 1ª lista arrastada, o quadro continua andando uma lista por vez na beirada (${w.eval('blStep()')} px)`);
   const e1 = fire(h0, 'touchmove', [[X(2) + 12, 300]]);
   ok(e1.defaultPrevented, 'durante o arrasto o dedo não rola o quadro nem a lista');
   fire(h0, 'touchend', []); await sleep(40);
   const o2 = order();
   ok(o2.join() === [C0[1], C0[2], C0[0], C0[3], C0[4]].join() && saved().join() === o2.join(), 'soltou: a lista foi pro lugar do espaço (3ª) e ficou gravada');
   ok(clean(), 'soltou: sem cópia, sem espaço, sem lista apagada');
-  ok(w.eval('activeColumnId') === C0[0] && W().classList.contains('lists-zoom') && [L('tb__lista_afastada'), L('tb__lista_zoom')].join() === prefs0, 'a lista que mudou fica ativa; o zoom continua o mesmo (e a escolha guardada não muda)');
-  ok(W().children[2].dataset.columnId === C0[0] && W().children[2].classList.contains('zoom-active'), 'o quadro já mostra a ordem nova (com a borda na lista movida)');
+  ok(w.eval('activeColumnId') === C0[0] && W().classList.contains('bl-two') && [L('tb__lista_afastada'), L('tb__lista_zoom')].join() === prefs0, 'a lista que mudou fica ativa; continua com 2 na tela (e a escolha guardada não muda)');
+  ok(W().children[2].dataset.columnId === C0[0], 'o quadro já mostra a ordem nova');
+  { // V40.53.0: com 2 na tela, a da direita (a última, a lista nova) continua ativa quando o quadro rola até o fim
+    const o = order(), last = o[o.length - 1], keep = w.eval('activeColumnId'), fromScroll = () => w.eval('blActiveFromScroll(document.getElementById("backlog-columns-wrapper")), activeColumnId');
+    w.eval(`activeColumnId = ${JSON.stringify(last)}; _blLastCol = activeColumnId;`);
+    W().scrollLeft = (o.length - 2) * 158;
+    const a1 = fromScroll();
+    W().scrollLeft = 0;
+    const a2 = fromScroll();
+    ok(a1 === last && a2 === o[0], 'com 2 na tela: a última lista (do lado direito) continua ativa no fim do quadro; rolando pro começo, a ativa vira a da esquerda');
+    w.eval(`activeColumnId = ${JSON.stringify(keep)}; _blLastCol = activeColumnId; _blBoardCol[blCur(blState().Q)] = activeColumnId;`);
+  }
   await sleep(30);
   ok(undoLbl() === 'Lista mudou de lugar', 'Desfazer: "Lista mudou de lugar"');
   w.fazUndo(); await sleep(60);
@@ -128,7 +147,7 @@ function fakePhone(w) {
   ok(order().join() === o2.join(), 'Refazer refaz');
   w.fazUndo(); await sleep(60);
 
-  console.log('\nC) Afastado: casos que não mudam nada:');
+  console.log('\nC) Casos que não mudam nada:');
   const h1 = head(C0[1]), before = order().join();
   fire(h1, 'touchstart', [[X(1), 75]]); await sleep(470);
   fire(h1, 'touchmove', [[X(1) + 30, 80]]); await sleep(20);
@@ -150,8 +169,8 @@ function fakePhone(w) {
   fire(h1, 'touchend', []); await sleep(30);
   ok(order().join() === before, 'e o dedo saindo depois não move nada');
   fire(h1, 'touchstart', [[X(1), 75]]); await sleep(470);
-  w.setBacklogZoom(3); await sleep(60);
-  ok(clean() && order().join() === before, 'trocar o zoom no meio solta sem mover');
+  w.setBacklogZoom(1); await sleep(60);
+  ok(clean() && order().join() === before, 'trocar 1/2 listas no meio solta sem mover');
   fire(doc.body, 'touchend', []); await sleep(20);
   w.setBacklogZoom(2); await sleep(40);
   const h2 = head(C0[2]); let clickedOpen = false;
@@ -160,47 +179,49 @@ function fakePhone(w) {
   const ck = new w.MouseEvent('click', { bubbles: true, cancelable: true }); h2.dispatchEvent(ck); clickedOpen = !ck.defaultPrevented;
   ok(!clickedOpen && w.eval('activeColumnId') === C0[2], 'o "clique" que sobra ao soltar é engolido (e a lista segurada já ficou ativa)');
 
-  console.log('\nD) Modo normal: segurar o nome lá em cima (o quadro se afasta só durante o arrasto):');
+  console.log('\nD) 1 lista na tela: segurar o nome da lista (o quadro mostra 2 só durante o arrasto):');
   w.setBacklogZoom(1); await sleep(60);
   const prefs1 = [L('tb__lista_afastada'), L('tb__lista_zoom')].join();
   w.scrollToColumn(C0[1]); await sleep(40);
-  const hd = $('backlog-column-head');
-  fire(hd, 'touchstart', [[90, 34]]); await sleep(470); await sleep(40);
-  ok(W().classList.contains('lists-zoom') && W().classList.contains('zoom-3') && !!doc.querySelector('.bl-col-ghost.zoom-3') && W().querySelector(`[data-column-id="${C0[1]}"]`).classList.contains('bl-col-src'), 'segurou o nome: o quadro se afasta (3 por tela) e a lista ativa sai');
-  ok([L('tb__lista_afastada'), L('tb__lista_zoom')].join() === prefs1, 'sem gravar a escolha do zoom');
+  let hd = head(C0[1]);
+  const hr = hd.getBoundingClientRect(), hx = hr.left + 60, hy = hr.top + 10;
+  fire(hd, 'touchstart', [[hx, hy]]); await sleep(470); await sleep(40);
+  ok(W().classList.contains('bl-two') && !!doc.querySelector('.bl-col-ghost.bl-two') && W().querySelector(`[data-column-id="${C0[1]}"]`).classList.contains('bl-col-src'), 'segurou o nome: o quadro mostra 2 listas e a lista sai');
+  ok(hd.isConnected && head(C0[1]) === hd, 'sem redesenhar o quadro: o nome continua embaixo do dedo (V40.53.0; redesenhado, o navegador soltava o toque e rolava)');
+  ok([L('tb__lista_afastada'), L('tb__lista_zoom')].join() === prefs1, 'sem gravar a escolha (continua 1 lista)');
   const gl0 = parseFloat(doc.querySelector('.bl-col-ghost').style.left);
-  fire(hd, 'touchmove', [[90 + 330, 40]]); await sleep(30);
+  fire(hd, 'touchmove', [[hx + 330, hy + 6]]); await sleep(30);
   const tgt = w.eval('colDrag.beforeId');
   ok(parseFloat(doc.querySelector('.bl-col-ghost').style.left) === gl0 + 330 && w.eval('colDrag.hasTarget'), 'a cópia anda o mesmo tanto que o dedo, a partir de onde a lista estava');
   fire(hd, 'touchend', []); await sleep(60);
   const o3 = order(), exp3 = C0.filter((c) => c !== C0[1]); exp3.splice(tgt ? exp3.indexOf(tgt) : exp3.length, 0, C0[1]);
   ok(o3.join() === exp3.join() && o3.indexOf(C0[1]) > 1, `soltou: a lista foi pra ${o3.indexOf(C0[1]) + 1}ª posição (onde estava o espaço)`);
-  ok(!W().classList.contains('lists-zoom') && !W().classList.contains('zoom-3') && clean() && [L('tb__lista_afastada'), L('tb__lista_zoom')].join() === prefs1, 'o quadro volta pro modo normal, sem sobrar nada');
-  ok(w.eval('activeColumnId') === C0[1] && $('backlog-column-title').textContent === name(C0[1]) && $('backlog-column-dots').children[o3.indexOf(C0[1])].className.includes('bg-app-focus'), 'continua na mesma lista (nome lá em cima) e a bolinha acesa foi junto pro lugar novo');
+  ok(!W().classList.contains('bl-two') && clean() && [L('tb__lista_afastada'), L('tb__lista_zoom')].join() === prefs1, 'o quadro volta pra 1 lista, sem sobrar nada');
+  ok(w.eval('activeColumnId') === C0[1], 'continua na mesma lista');
   w.fazUndo(); await sleep(60);
   ok(order().join() === C0.join(), 'Desfazer devolve');
-  fire(hd, 'touchstart', [[90, 34]]); await sleep(520);
+  hd = head(C0[1]);
+  fire(hd, 'touchstart', [[hx, hy]]); await sleep(520);
   fire(hd, 'touchmove', [[400, 40]]); await sleep(20);
   fire(hd, 'touchcancel', []); await sleep(60);
-  ok(order().join() === C0.join() && !W().classList.contains('lists-zoom') && clean(), 'cancelado no modo normal: nada muda e o quadro volta ao normal');
-  fire(hd, 'touchstart', [[90, 34]]); await sleep(520);
+  ok(order().join() === C0.join() && !W().classList.contains('bl-two') && clean(), 'cancelado: nada muda e o quadro volta pra 1 lista');
+  hd = head(C0[1]);
+  fire(hd, 'touchstart', [[hx, hy]]); await sleep(520);
   w.renderBacklog(); await sleep(60);
-  ok(order().join() === C0.join() && !W().classList.contains('lists-zoom') && clean(), 'redesenho no meio (nuvem) no modo normal: solta sem mover e volta ao normal');
+  ok(order().join() === C0.join() && !W().classList.contains('bl-two') && clean(), 'redesenho no meio (nuvem): solta sem mover e volta pra 1 lista');
   fire(hd, 'touchend', []); await sleep(20);
-  fire(hd, 'touchstart', [[90, 34]]); await sleep(60); fire(hd, 'touchend', []); await sleep(450);
-  ok(w.eval('colDrag === null') && !W().classList.contains('lists-zoom'), 'toque rápido no nome não faz nada');
+  hd = head(C0[1]);
+  fire(hd, 'touchstart', [[hx, hy]]); await sleep(60); fire(hd, 'touchend', []); await sleep(450);
+  ok(w.eval('colDrag === null') && !W().classList.contains('bl-two'), 'toque rápido no nome não faz nada');
 
   console.log('\nE) Com o mouse (o app aberto num computador):');
   w.setBacklogZoom(2); await sleep(60);
   const mh = head(C0[4]);
-  const sl0 = W().scrollLeft;
   mh.dispatchEvent(new w.MouseEvent('mousedown', { bubbles: true, button: 0, clientX: X(4), clientY: 75 })); await sleep(470);
-  doc.dispatchEvent(new w.MouseEvent('mousemove', { bubbles: true, clientX: 20, clientY: 75 })); await sleep(30);
-  const sl1 = W().scrollLeft;
-  await sleep(sl0 / 7 * 16 + 300); // perto da borda o quadro rola sozinho (7px a cada 16ms) até o começo
-  ok(sl0 > 0 && sl1 < sl0 && W().scrollLeft === 0 && w.eval('colDrag.beforeId') === C0[0], `mouse parado na borda esquerda: o quadro rola sozinho (${sl0} → 0px) e o espaço vai pro começo`);
-  doc.dispatchEvent(new w.MouseEvent('mouseup', { bubbles: true, clientX: 20, clientY: 75 })); await sleep(40);
-  ok(order()[0] === C0[4] && clean(), 'soltou: a última lista virou a primeira (segurando o título com o mouse)');
+  doc.dispatchEvent(new w.MouseEvent('mousemove', { bubbles: true, clientX: 40, clientY: 75 })); await sleep(30);
+  ok(w.eval('colDrag.beforeId') === C0[0], 'levou com o mouse até o começo: o espaço vai pro começo');
+  doc.dispatchEvent(new w.MouseEvent('mouseup', { bubbles: true, clientX: 40, clientY: 75 })); await sleep(40);
+  ok(order()[0] === C0[4] && clean(), 'soltou: a última lista virou a primeira (segurando o nome com o mouse)');
   w.fazUndo(); await sleep(60);
   ok(order().join() === C0.join(), '(desfeito)');
 
@@ -209,9 +230,9 @@ function fakePhone(w) {
   const S1 = await boot(REPO, { ...backup.data, tb_backlog_columns: JSON.stringify([JSON.parse(backup.data.tb_backlog_columns)[0]]) });
   fakePhone(S1.w); S1.w.openListSheet(); await sleep(120); S1.w.openColumnMenuFromHeader(); await sleep(20);
   ok(S1.$('column-menu-move').classList.contains('hidden') && S1.$('column-menu-pos').textContent === '', 'uma lista só: o menu não mostra as setas nem a posição');
-  const sh = S1.$('backlog-column-head'), sf = (t, type, pts) => { const e = new S1.w.Event(type, { bubbles: true, cancelable: true }); e.touches = pts.map(([clientX, clientY]) => ({ clientX, clientY })); t.dispatchEvent(e); };
+  const sh = S1.w.document.querySelector('#backlog-columns-wrapper .bl-col .zoom-col-head'), sf = (t, type, pts) => { const e = new S1.w.Event(type, { bubbles: true, cancelable: true }); e.touches = pts.map(([clientX, clientY]) => ({ clientX, clientY })); t.dispatchEvent(e); };
   S1.w.closeColumnMenu(); sf(sh, 'touchstart', [[90, 34]]); await sleep(500);
-  ok(S1.w.eval('colDrag === null') && !S1.w.document.querySelector('.bl-col-ghost') && !S1.$('backlog-columns-wrapper').classList.contains('lists-zoom'), 'uma lista só: segurar o nome não faz nada');
+  ok(S1.w.eval('colDrag === null') && !S1.w.document.querySelector('.bl-col-ghost') && !S1.$('backlog-columns-wrapper').classList.contains('bl-two'), 'uma lista só: segurar o nome não faz nada');
   sf(sh, 'touchend', []);
   try { S1.w.close(); } catch (e) {}
 
@@ -237,7 +258,7 @@ function fakePhone(w) {
   server.patch('listas', UID, C0[4], { position: posOf(C0[0]) - 1000 });
   await syncDone();
   ok(order()[0] === C0[4] && order().join() === cloudOrder().join(), 'lista movida no PC (pra primeira) chega no celular na ordem certa');
-  ok(W().children[0].dataset.columnId === C0[4] && [...$('backlog-column-dots').children].length === 5, 'e o quadro do celular já mostra assim');
+  ok(W().children[0].dataset.columnId === C0[4] && W().querySelectorAll('.bl-col').length === 5, 'e o quadro do celular já mostra assim');
   // sync no meio do arrasto de uma lista: espera o dedo soltar (não interrompe o arrasto)
   w.setBacklogZoom(2); await sleep(60); w.eval('document.getElementById("backlog-columns-wrapper").scrollLeft = 0'); w.renderBacklog(); await sleep(40);
   const o5 = order(), hz = head(o5[1]);

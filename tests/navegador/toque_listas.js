@@ -25,207 +25,208 @@ const { abrir } = require('./apoio');
   const cols = await m.evaluate(() => backlogColumnsDb.map((c) => c.id));
   const painted = await m.evaluate(() => backlogDb.find((x) => x.color === '#ec4899').id);
 
-  console.log('A) Modo normal continua igual:');
+  console.log('A) O quadro com 1 lista na tela (V40.53.0: a beiradinha da próxima, como no Trello):');
+  // geometria do quadro: listas inteiras na tela e quanto aparece da primeira lista cortada
+  const geo = () => m.evaluate(() => {
+    const w = document.getElementById('backlog-columns-wrapper'), wr = w.getBoundingClientRect(), cs = [...w.querySelectorAll('.bl-col')];
+    const cut = cs.find((c) => c.getBoundingClientRect().right > wr.right + 1), cr = cut && cut.getBoundingClientRect();
+    const h4 = w.querySelector('[data-bl-card] .bl-cn'), hand = w.querySelector('[data-bl-card] .bl-hand');
+    return { two: w.classList.contains('bl-two'), sl: w.scrollLeft, larg: Math.round(cs[0].getBoundingClientRect().width), wl: Math.round(wr.width), left0: Math.round(cs[0].getBoundingClientRect().left - wr.left),
+      inteiras: cs.filter((c) => { const r = c.getBoundingClientRect(); return r.left >= wr.left - 1 && r.right <= wr.right + 1; }).length,
+      peek: cr ? Math.round(wr.right - cr.left) : 0, letra: parseFloat(getComputedStyle(h4).fontSize), peso: getComputedStyle(h4).fontWeight, mao: getComputedStyle(hand).display, ativa: activeColumnId };
+  });
+  const g1 = await geo();
+  ok(!g1.two && g1.inteiras === 1 && g1.left0 === 12 && g1.peek >= 14 && g1.peek <= 22, `uma lista inteira (${g1.larg}px, a 12px da borda) e a beiradinha da próxima (${g1.peek}px)`);
+  ok(g1.letra === 14 && g1.peso === '500' && g1.mao !== 'none', `o nome do cartão com ${g1.letra}px, sem negrito, e a mãozinha de Agendar`);
+  ok(await m.evaluate(() => [...document.querySelectorAll('[data-bl-card]')].every((c) => c.querySelectorAll('button').length === 1) && [...document.querySelectorAll('.bl-col')].every((c) => c.querySelector('.zoom-col-head .bl-cmore') && c.querySelector('.bl-foot .bl-add'))), 'cada cartão só com a mãozinha; cada lista com o nome, o ⋯ e o "+ Adicionar cartão"');
   const a0 = await colIdsOf(cols[0]);
-  await drag(await rect(`[data-bl-card="${a0[0]}"] h4`), await rect(`[data-bl-card="${a0[2]}"] h4`));
+  await drag(await rect(`[data-bl-card="${a0[0]}"] .bl-cn`), await rect(`[data-bl-card="${a0[2]}"] .bl-cn`));
   const a1 = await colIdsOf(cols[0]);
-  ok(a1.indexOf(a0[0]) === 2 && a1.length === a0.length, 'segurar e arrastar reordena dentro da lista (1º cartão foi pra 3ª posição, como antes)');
-  ok(await m.evaluate(() => !document.querySelector('.bl-ghost') && !document.querySelector('.zoom-slot') && !document.getElementById('backlog-columns-wrapper').classList.contains('lists-zoom')), 'sem cartão flutuante, sem espaço tracejado, sem modo afastado');
+  ok(a1.indexOf(a0[0]) === 2 && a1.length === a0.length, 'segurar e arrastar reordena dentro da lista (1º cartão foi pra 3ª posição)');
+  ok(await m.evaluate(() => !document.querySelector('.bl-ghost') && !document.querySelector('.zoom-slot') && document.getElementById('bl-drop-zones').classList.contains('hidden')), 'depois de soltar: sem cartão flutuante, sem espaço, sem Arquivar e Excluir');
   ok(!(await formOpen()), 'soltar o arrasto não abre o cartão');
-  const p0 = await rect(`[data-bl-card="${a1[1]}"] h4`);
-  await press(p0); await drop();
-  ok(!(await formOpen()) && await m.evaluate(() => !document.querySelector('[data-bl-card].opacity-60')), 'segurar e soltar sem mover: nada muda e o cartão não fica "levantado"');
+  const p0 = await rect(`[data-bl-card="${a1[1]}"] .bl-cn`);
+  await press(p0);
+  ok(await m.evaluate(() => !document.getElementById('bl-drop-zones').classList.contains('hidden') && !!document.querySelector('body > .bl-ghost')), 'segurando: o cartão sai e aparecem Arquivar e Excluir embaixo');
+  await drop();
+  ok(!(await formOpen()) && JSON.stringify(await colIdsOf(cols[0])) === JSON.stringify(a1), 'segurar e soltar sem mover: nada muda');
   await m.evaluate((c) => { document.querySelector(`[data-column-id="${c}"]`).scrollTop = 600; }, cols[0]); await m.waitForTimeout(150);
   await m.evaluate(() => renderBacklog()); await m.waitForTimeout(200);
   const st1 = await m.evaluate((c) => document.querySelector(`[data-column-id="${c}"]`).scrollTop, cols[0]);
   ok(st1 === 600, `redesenhar não joga a lista pro topo (rolagem ${st1}px mantida)`);
-  await m.evaluate((c) => { document.querySelector(`[data-column-id="${c}"]`).scrollTop = 600; }, cols[0]); await m.waitForTimeout(100);
   await m.evaluate(() => closeAllSheets()); await m.waitForTimeout(500);
   await m.evaluate(() => openListSheet()); await m.waitForTimeout(600);
-  ok(await m.evaluate((c) => document.querySelector(`[data-column-id="${c}"]`).scrollTop, cols[0]) === 0, 'fechar e abrir a Lista continua começando do topo');
-  await m.tap(`[data-bl-card="${a1[1]}"] h4`); await m.waitForTimeout(350);
+  ok(await m.evaluate((c) => document.querySelector(`[data-column-id="${c}"]`).scrollTop, cols[0]) === 0, 'fechar e abrir continua começando do topo');
+  await m.tap(`[data-bl-card="${a1[1]}"] .bl-cn`); await m.waitForTimeout(350);
   ok(await formOpen(), 'toque simples continua abrindo o cartão');
   await m.evaluate(() => closeBacklogForm()); await m.waitForTimeout(300);
+  // "+ Adicionar cartão": só o nome, o teclado fica
+  await m.evaluate((c) => { const el = document.querySelector(`[data-column-id="${c}"]`); el.scrollTop = el.scrollHeight; }, cols[2]);
+  await m.evaluate(() => { document.getElementById('backlog-columns-wrapper').scrollLeft = 0; });
+  const nG = (await colIdsOf(cols[0])).length;
+  await m.tap(`[data-column-id="${cols[0]}"] .bl-add`); await m.waitForTimeout(300);
+  await m.keyboard.type('Comprar pão');
+  await m.keyboard.press('Enter'); await m.waitForTimeout(200);
+  await m.keyboard.type('Ligar pro contador');
+  await m.keyboard.press('Enter'); await m.waitForTimeout(250);
+  const add = await m.evaluate((c) => { const ids = backlogDb.filter((x) => (x.columnId || 'col_geral') === c).map((x) => x.title); const ta = document.getElementById('bl-add-input'), r = ta.getBoundingClientRect(), col = document.querySelector(`[data-column-id="${c}"]`).getBoundingClientRect(); return { fim: ids.slice(-2).join('|'), n: ids.length, foco: document.activeElement === ta, naTela: r.top >= col.top && r.bottom <= col.bottom + 1 && r.bottom <= innerHeight }; }, cols[0]);
+  ok(add.n === nG + 2 && add.fim === 'Comprar pão|Ligar pro contador' && add.foco && add.naTela, 'tocou em "+ Adicionar cartão", escreveu e Enter duas vezes: os dois no fim da lista, e o campo continua aberto, à vista, com o cursor');
+  await foto(m, 'z_adicionar.png');
+  await m.tap('.bl-comp-x'); await m.waitForTimeout(250);
+  ok(await m.evaluate(() => !document.getElementById('bl-add-input')), 'o X fecha o campo');
 
-  console.log('\nB) Afastar pelo botão (V40.16.0: a lupa abre o menu com 1, 1½, 2 e 3 listas por tela):');
-  // geometria do quadro: listas inteiras na tela, quanto aparece da primeira lista cortada e o tamanho da letra
-  const geo = () => m.evaluate(() => {
-    const w = document.getElementById('backlog-columns-wrapper'), wr = w.getBoundingClientRect(), cs = [...w.children];
-    const cut = cs.find((c) => c.getBoundingClientRect().right > wr.right + 1), cr = cut && cut.getBoundingClientRect();
-    const h4 = w.querySelector('[data-bl-card] h4'), p = w.querySelector('[data-bl-card] p');
-    const badge = document.querySelector('#backlog-zoom-btn .zoom-badge');
-    return { zoom: w.classList.contains('lists-zoom'), sl: w.scrollLeft, larg: Math.round(cs[0].getBoundingClientRect().width), wl: Math.round(wr.width),
-      inteiras: cs.filter((c) => { const r = c.getBoundingClientRect(); return r.left >= wr.left - 1 && r.right <= wr.right + 1; }).length,
-      peek: cr ? Math.round(wr.right - cr.left) : 0, meia: cr ? (wr.right - cr.left) / cr.width : 0,
-      letra: parseFloat(getComputedStyle(h4).fontSize), detalhe: getComputedStyle(p).display, badge: badge ? badge.textContent : '', ativa: activeColumnId };
-  });
-  const escolher = async (n) => { await m.tap('#backlog-zoom-btn'); await m.waitForTimeout(250); await m.tap(`#backlog-zoom-menu [data-zoom="${n}"]`); await m.waitForTimeout(400); };
-  await m.tap('#backlog-zoom-btn'); await m.waitForTimeout(300);
-  const mb = await m.evaluate(() => { const mn = document.getElementById('backlog-zoom-menu'), r = mn.getBoundingClientRect(); const el = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2); return { vis: !mn.classList.contains('hidden') && r.width > 150 && r.height > 60, topo: !!el && mn.contains(el), dentro: r.left >= 0 && r.right <= innerWidth, zoom: document.getElementById('backlog-columns-wrapper').classList.contains('lists-zoom') }; });
-  ok(mb.vis && mb.topo && mb.dentro && !mb.zoom, 'a lupa abre o menu inteiro na tela, por cima das listas (ainda sem mudar o zoom)');
-  await foto(m, 'z_menu.png');
-  await m.tap('#backlog-zoom-menu [data-zoom="1.5"]'); await m.waitForTimeout(400);
-  const g15 = await geo();
-  ok(g15.zoom && g15.inteiras === 1 && g15.meia > 0.4 && g15.meia < 0.75 && g15.sl === 0 && g15.badge === '1½', `1½: uma lista inteira (${g15.larg}px) e ${Math.round(g15.meia * 100)}% da próxima; a lupa mostra "1½"`);
-  ok(g15.letra === 14 && g15.detalhe !== 'none' && g15.ativa === cols[0], `no 1½ o nome do cartão fica com ${g15.letra}px (como no modo normal) e a lista ativa não muda`);
-  await foto(m, 'z_zoom15.png');
-  await escolher(3);
-  const g3 = await geo();
-  ok(g3.zoom && g3.inteiras === 3 && g3.peek > 8 && g3.sl === 0 && g3.badge === '3', `3: três listas inteiras (${g3.larg}px cada) e a ponta da 4ª aparecendo (${g3.peek}px)`);
-  ok(g3.letra === 11 && g3.detalhe === 'none', 'no 3 o cartão mostra só o nome (11px)');
-  await foto(m, 'z_zoom3.png');
-  await escolher(2);
-  const info = await m.evaluate(() => { const w = document.getElementById('backlog-columns-wrapper'); const cs = [...w.children]; const wr = w.getBoundingClientRect(); return { zoom: w.classList.contains('lists-zoom'), sl: w.scrollLeft, visiveis: cs.filter((c) => { const r = c.getBoundingClientRect(); return r.left >= wr.left - 1 && r.right <= wr.right + 1; }).length, peek: Math.round(wr.right - cs[2].getBoundingClientRect().left), larg: Math.round(cs[0].getBoundingClientRect().width), wl: Math.round(wr.width), heads: cs.map((c) => c.querySelector('.zoom-col-head').textContent.trim().replace(/\s+/g, ' ')).join(' | '), botoes: getComputedStyle(cs[0].querySelector('[data-bl-card] .shrink-0')).display, ativa: activeColumnId, titulo: document.getElementById('backlog-column-title').innerText }; });
-  ok(info.zoom && info.visiveis === 2 && info.sl === 0, `2 listas inteiras na tela (${info.larg}px cada, área de ${info.wl}px) e a ponta da 3ª aparecendo (${info.peek}px)`);
-  ok(info.botoes === 'none', 'cartões compactos (sem os botões): ' + info.heads);
-  ok(info.ativa === cols[0], `a lista ativa continua a mesma (${info.titulo})`);
-  await foto(m, 'z_zoom.png');
-
-  console.log('\nC) Arrastar de uma lista pra outra:');
+  console.log('\nB) 2 listas na tela (pelo ⋯ do quadro):');
+  await m.tap('#board-more-btn'); await m.waitForTimeout(350);
+  const mm = await m.evaluate(() => { const s = document.querySelector('#fx-pick-list .fx-seg'), r = s.getBoundingClientRect(); return { vis: r.width > 60 && r.bottom <= innerHeight, txt: s.textContent }; });
+  ok(mm.vis && mm.txt === '12', 'o ⋯ do quadro mostra "Listas na tela: 1 | 2"');
+  await foto(m, 'z_menu_quadro.png');
+  await m.tap('#fx-pick-list .fx-seg [data-fx-k="z2"]'); await m.waitForTimeout(500);
+  const g2 = await geo();
+  ok(g2.two && g2.inteiras === 2 && g2.peek <= 4 && g2.left0 === 12, `2 listas inteiras na tela (${g2.larg}px cada), nada cortado`);
+  ok(g2.letra === 12.5 && g2.mao === 'none', 'letra menor (12,5px) e sem a mãozinha (o Agendar fica dentro do cartão)');
+  // (o Adicionar cartão do A deixou a 1ª lista rolada até o fim: volta pro topo, com o quadro no começo)
+  await m.evaluate((c) => { document.getElementById('backlog-columns-wrapper').scrollLeft = 0; document.querySelectorAll('.bl-col').forEach((x) => { x.scrollTop = 0; }); }, cols[0]); await m.waitForTimeout(250);
+  await foto(m, 'z_duas.png');
   const c1 = await colIdsOf(cols[1]);
   const from = await rect(`[data-bl-card="${painted}"]`), tgtR = await rect(`[data-bl-card="${c1[1]}"]`);
   await press(from); await glide(from, { x: tgtR.x, y: tgtR.top + 6 });
-  const mid = await m.evaluate((a) => { const g = document.querySelector('.bl-ghost'), s = document.querySelector('.zoom-slot'); return { ghost: !!g, gop: g ? getComputedStyle(g).opacity : '', slotCol: s && s.parentNode.dataset.columnId, slotNext: s && s.nextElementSibling && s.nextElementSibling.dataset.blCard, src: document.querySelector(`[data-bl-card="${a}"]`).classList.contains('bl-src'), srcH: Math.round(document.querySelector(`[data-bl-card="${a}"]`).getBoundingClientRect().height), slotH: s ? Math.round(s.getBoundingClientRect().height) : 0 }; }, painted);
+  const mid = await m.evaluate((a) => { const g = document.querySelector('.bl-ghost'), s = document.querySelector('.zoom-slot'); return { ghost: !!g, gop: g ? getComputedStyle(g).opacity : '', slotCol: s && s.closest('[data-column-id]').dataset.columnId, slotNext: s && s.nextElementSibling && s.nextElementSibling.dataset.blCard, src: document.querySelector(`[data-bl-card="${a}"]`).classList.contains('bl-src'), srcH: Math.round(document.querySelector(`[data-bl-card="${a}"]`).getBoundingClientRect().height), slotH: s ? Math.round(s.getBoundingClientRect().height) : 0 }; }, painted);
   ok(mid.ghost && mid.gop === '1' && mid.src && mid.srcH === 0, 'o cartão acompanha o dedo e sai da lista de origem');
-  ok(mid.slotCol === cols[1] && mid.slotNext === c1[1] && mid.slotH > 30, `abre um espaço tracejado (${mid.slotH}px) na outra lista, antes do 2º cartão`);
+  ok(mid.slotCol === cols[1] && mid.slotNext === c1[1] && mid.slotH > 25, `abre um espaço tracejado (${mid.slotH}px) na outra lista, antes do 2º cartão`);
   await foto(m, 'z_drag.png');
   await drop();
   const c1b = await colIdsOf(cols[1]);
   const aft = await m.evaluate((id) => ({ ghost: !!document.querySelector('.bl-ghost'), slot: !!document.querySelector('.zoom-slot'), toast: document.getElementById('toast-msg').innerText, cor: backlogDb.find((x) => x.id === id).color }), painted);
   ok(c1b.indexOf(painted) === 1 && c1b[2] === c1[1] && !aft.ghost && !aft.slot, `caiu exatamente no espaço: 2ª posição da outra lista (aviso: "${aft.toast}")`);
-  ok(aft.cor === '#ec4899', 'a cor foi junto');
-  ok(!(await formOpen()), 'soltar não abre o cartão');
-
-  // mesmo lugar: mexe um pouco e solta → nada muda
-  const before = JSON.stringify(await m.evaluate(() => backlogDb.map((x) => x.id + ':' + (x.columnId || 'col_geral'))));
-  const sp = await rect(`[data-bl-card="${c1b[2]}"]`);
-  await press(sp); await glide(sp, { x: sp.x + 6, y: sp.y + 5 }, 3);
-  const noSlot = await m.evaluate(() => !document.querySelector('.zoom-slot'));
-  await drop();
-  ok(noSlot && before === JSON.stringify(await m.evaluate(() => backlogDb.map((x) => x.id + ':' + (x.columnId || 'col_geral')))), 'soltar no mesmo lugar não muda nada (nem abre espaço)');
-
-  // reordenar com precisão dentro da mesma lista (afastado)
-  const r0 = await rect(`[data-bl-card="${c1b[0]}"]`), r3 = await rect(`[data-bl-card="${c1b[3]}"]`);
-  await drag(r0, { x: r3.x, y: r3.top + 5 });
-  const c1c = await colIdsOf(cols[1]);
-  ok(c1c.indexOf(c1b[0]) === 2 && c1c[3] === c1b[3] && c1c.length === c1b.length, 'na mesma lista: o 1º cartão foi parar exatamente antes do 4º');
-
-  // soltar abaixo do último cartão de uma lista curta → fim da lista
+  ok(aft.cor === '#ec4899' && !(await formOpen()), 'a cor foi junto e soltar não abre o cartão');
+  // soltar abaixo do último cartão de uma lista: a lista rola e o cartão entra por último
   const wr = await rect(W);
-  const lastC1 = await rect(`[data-column-id="${cols[1]}"] [data-bl-card]:last-of-type`);
   const g0 = await colIdsOf(cols[0]);
   const gp = await rect(`[data-bl-card="${g0[0]}"]`);
-  await press(gp); await glide(gp, { x: tgtR.x, y: wr.bottom - 10 }); await m.waitForTimeout(1300);
-  const endInfo = await m.evaluate((c) => { const s = document.querySelector('.zoom-slot'); const col = document.querySelector(`[data-column-id="${c}"]`); return { last: !!s && s.parentNode === col && col.lastElementChild === s, st: col.scrollTop, max: col.scrollHeight - col.clientHeight }; }, cols[1]);
+  await press(gp);
+  const zr = await rect('#bl-drop-zones');
+  await glide(gp, { x: tgtR.x, y: zr.top - 20 }); await m.waitForTimeout(1300);
+  const endInfo = await m.evaluate((c) => { const s = document.querySelector('.zoom-slot'); const box = document.querySelector(`[data-column-id="${c}"] .bl-cards`); return { last: !!s && s.parentNode === box && box.lastElementChild === s }; }, cols[1]);
   await drop();
   const c1d = await colIdsOf(cols[1]);
-  ok(endInfo.last && c1d[c1d.length - 1] === g0[0], `segurar no fim da lista rola a lista (${Math.round(endInfo.st)}px) e o cartão entra por último`);
-  const vis = await m.evaluate((a) => { const col = document.querySelector(`[data-column-id="${a.c}"]`).getBoundingClientRect(), card = document.querySelector(`[data-bl-card="${a.id}"]`).getBoundingClientRect(); return card.top >= col.top && card.bottom <= col.bottom + 1; }, { c: cols[1], id: g0[0] });
-  ok(vis, 'depois de soltar, o cartão recém-solto continua inteiro na tela (a lista não "pula")');
-
+  ok(endInfo.last && c1d[c1d.length - 1] === g0[0], 'segurar no fim da lista (acima de Arquivar e Excluir) rola a lista e o cartão entra por último');
   // toque cancelado pelo sistema → nada muda
   const snap = JSON.stringify(await m.evaluate(() => backlogDb.map((x) => x.id + ':' + (x.columnId || 'col_geral'))));
-  const g1 = await colIdsOf(cols[0]);
-  const cp = await rect(`[data-bl-card="${g1[0]}"]`);
+  const g1b = await colIdsOf(cols[0]);
+  const cp = await rect(`[data-bl-card="${g1b[0]}"]`);
   await press(cp); await glide(cp, { x: tgtR.x, y: tgtR.top + 6 });
   const hadSlot = await m.evaluate(() => !!document.querySelector('.zoom-slot'));
   await drop('touchCancel');
-  ok(hadSlot && snap === JSON.stringify(await m.evaluate(() => backlogDb.map((x) => x.id + ':' + (x.columnId || 'col_geral')))) && await m.evaluate(() => !document.querySelector('.bl-ghost') && !document.querySelector('.zoom-slot') && !document.querySelector('.bl-src')), 'toque cancelado pelo sistema (ligação, gesto) não move nada e limpa a tela');
-
-  // borda direita rola o quadro e solta numa lista que estava fora da tela
-  const sl0 = await m.evaluate(() => document.getElementById('backlog-columns-wrapper').scrollLeft);
-  const g2 = await colIdsOf(cols[0]);
-  const ep = await rect(`[data-bl-card="${g2[0]}"]`);
-  await press(ep); await glide(ep, { x: wr.right - 12, y: ep.y + 40 }); await m.waitForTimeout(1400);
-  const edge = await m.evaluate((x) => ({ sl: document.getElementById('backlog-columns-wrapper').scrollLeft, col: backlogColumnAtX(x).dataset.columnId, slotCol: document.querySelector('.zoom-slot') && document.querySelector('.zoom-slot').parentNode.dataset.columnId }), wr.right - 12);
-  await drop();
-  const landed = await m.evaluate((id) => backlogDb.find((x) => x.id === id).columnId || 'col_geral', g2[0]);
-  ok(edge.sl > sl0 + 150, `segurar na borda direita rola o quadro sozinho (${Math.round(sl0)} → ${Math.round(edge.sl)}px)`);
-  ok(landed === edge.col && edge.slotCol === edge.col && cols.indexOf(landed) >= 2, `e o cartão cai na lista que chegou embaixo do dedo (${cols.indexOf(landed) + 1}ª lista, que estava fora da tela)`);
-  const keep = await m.evaluate(() => ({ sl: document.getElementById('backlog-columns-wrapper').scrollLeft, ativa: activeColumnId, vis: backlogColVisible(document.getElementById('backlog-columns-wrapper'), document.querySelector(`[data-column-id="${activeColumnId}"]`)) }));
-  ok(Math.abs(keep.sl - edge.sl) < 3 && keep.vis, 'depois de soltar o quadro fica onde estava (não pula de volta) e a lista ativa é uma que está na tela');
-
-  console.log('\nD) Lista ativa no modo afastado:');
-  const headSel = (c) => `[data-column-id="${c}"] .zoom-col-head`;
-  const visCol = await m.evaluate(() => { const w = document.getElementById('backlog-columns-wrapper'); return [...w.children].filter((c) => backlogColVisible(w, c)).map((c) => c.dataset.columnId); });
-  const pick = visCol[visCol.length - 1];
-  await m.tap(headSel(pick)); await m.waitForTimeout(250);
-  ok(await m.evaluate((c) => activeColumnId === c && document.querySelector(`[data-column-id="${c}"]`).classList.contains('zoom-active') && document.getElementById('backlog-column-title').innerText === backlogColumnsDb.find((x) => x.id === c).name, pick), 'tocar no título de uma lista deixa ela ativa (borda e nome lá em cima)');
-  await m.evaluate(() => { document.getElementById('backlog-columns-wrapper').scrollLeft = 0; }); await m.waitForTimeout(350);
-  const act2 = await m.evaluate(() => activeColumnId);
-  ok(cols.indexOf(pick) >= 2 ? act2 === cols[0] : act2 === pick, 'rolar o quadro só troca a lista ativa quando ela some da tela');
-  await m.tap('#backlog-column-dots button:nth-child(4)'); await m.waitForTimeout(900);
-  const dot = await m.evaluate((c) => { const w = document.getElementById('backlog-columns-wrapper'); const el = document.querySelector(`[data-column-id="${c}"]`); return { ativa: activeColumnId === c, vis: backlogColVisible(w, el), left: Math.round(el.getBoundingClientRect().left - w.getBoundingClientRect().left) }; }, cols[3]);
-  ok(dot.ativa && dot.vis, `tocar na bolinha leva até a lista (4ª lista ativa e na tela, a ${dot.left}px da borda)`);
+  ok(hadSlot && snap === JSON.stringify(await m.evaluate(() => backlogDb.map((x) => x.id + ':' + (x.columnId || 'col_geral')))) && await m.evaluate(() => !document.querySelector('.bl-ghost') && !document.querySelector('.zoom-slot') && !document.querySelector('.bl-src') && document.getElementById('bl-drop-zones').classList.contains('hidden')), 'toque cancelado pelo sistema (ligação, gesto) não move nada e limpa a tela');
+  // lista nova (vazia) e soltar um cartão nela
   await m.evaluate(() => { promptCreateColumn(); document.getElementById('column-name-input').value = 'TESTE ZOOM'; confirmColumnName(); }); await m.waitForTimeout(1100);
-  const created = await m.evaluate(() => { const w = document.getElementById('backlog-columns-wrapper'); const c = backlogColumnsDb[backlogColumnsDb.length - 1]; const el = document.querySelector(`[data-column-id="${c.id}"]`); return { nome: c.name, ativa: activeColumnId === c.id, vis: backlogColVisible(w, el), vazia: !!el.querySelector('.opacity-50') }; });
-  ok(created.nome === 'TESTE ZOOM' && created.ativa && created.vis && created.vazia, 'lista nova aparece na tela, já ativa');
-  // soltar um cartão numa lista vazia
   const nc = await m.evaluate(() => backlogColumnsDb[backlogColumnsDb.length - 1].id);
-  const prevCol = await m.evaluate(() => { const w = document.getElementById('backlog-columns-wrapper'); return [...w.children].filter((c) => backlogColVisible(w, c) && c.querySelector('[data-bl-card]')).map((c) => c.dataset.columnId)[0]; });
+  const created = await m.evaluate((c) => { const w = document.getElementById('backlog-columns-wrapper'), wr = w.getBoundingClientRect(), r = document.querySelector(`[data-column-id="${c}"]`).getBoundingClientRect(); return { ativa: activeColumnId === c, vis: r.left >= wr.left - 1 && r.right <= wr.right + 1, vazia: !document.querySelector(`[data-column-id="${c}"] [data-bl-card]`) }; }, nc);
+  ok(created.ativa && created.vis && created.vazia, 'lista nova aparece inteira na tela, já ativa');
+  // a vizinha à vista (com 2 na tela, a lista nova fica do lado direito) ganha um cartão, se não tiver
+  const prevCol = await m.evaluate((nc) => { const w = document.getElementById('backlog-columns-wrapper'), wr = w.getBoundingClientRect(); return [...w.querySelectorAll('.bl-col')].filter((c) => { const r = c.getBoundingClientRect(); return c.dataset.columnId !== nc && r.left >= wr.left - 1 && r.right <= wr.right + 1; }).map((c) => c.dataset.columnId)[0]; }, nc);
+  await m.evaluate((c) => { if (!backlogDb.some((x) => (x.columnId || 'col_geral') === c)) { backlogDb.push({ id: 'bl_vizinha', title: 'Cartão da vizinha', tagId: null, microblocks: [], columnId: c }); saveBacklog(); renderBacklog(); } }, prevCol); await m.waitForTimeout(250);
   const pc = await colIdsOf(prevCol);
   const fp = await rect(`[data-bl-card="${pc[0]}"]`), np = await rect(`[data-column-id="${nc}"]`);
-  await press(fp); await glide(fp, { x: np.x, y: np.top + 70 });
-  const emptyMid = await m.evaluate((c) => { const el = document.querySelector(`[data-column-id="${c}"]`); return { slot: !!el.querySelector('.zoom-slot'), msg: getComputedStyle(el.querySelector('.opacity-50')).display }; }, nc);
+  await press(fp); await glide(fp, { x: np.x, y: np.top + 60 });
+  const emptyMid = await m.evaluate((c) => !!document.querySelector(`[data-column-id="${c}"] .zoom-slot`), nc);
   await drop();
-  ok(emptyMid.slot && emptyMid.msg === 'none' && (await colIdsOf(nc)).join() === pc[0], 'dá pra soltar numa lista vazia (o aviso "Lista vazia" dá lugar ao espaço)');
+  ok(emptyMid && (await colIdsOf(nc)).join() === pc[0], 'dá pra soltar numa lista vazia');
+  await m.tap(`[data-column-id="${nc}"] .bl-cmore`); await m.waitForTimeout(300);
+  ok(await m.evaluate((c) => !document.getElementById('column-menu-modal').classList.contains('hidden') && document.getElementById('column-menu-title').textContent === 'TESTE ZOOM' && activeColumnId === c, nc), 'o ⋯ da lista abre o menu dela');
+  await m.evaluate(() => { openDeleteColumn(); confirmDeleteColumn(); }); await m.waitForTimeout(400);
 
-  console.log('\nE) Pinça com dois dedos:');
+  console.log('\nC) A beirada (o bug da foto: o quadro andava sozinho e o cartão caía 2 ou 3 listas pra frente):');
+  await m.evaluate(() => { setBacklogZoom(1); document.getElementById('backlog-columns-wrapper').scrollLeft = 0; }); await m.waitForTimeout(500);
+  const e0 = await colIdsOf(cols[0]);
+  const ep = await rect(`[data-bl-card="${e0[0]}"] .bl-cn`), wr1 = await rect(W);
+  const sl = () => m.evaluate(() => document.getElementById('backlog-columns-wrapper').scrollLeft);
+  await press({ x: ep.left + 20, y: ep.y });
+  await glide({ x: ep.left + 20, y: ep.y }, { x: wr1.right - 8, y: ep.y + 40 });
+  await m.waitForTimeout(200);
+  ok((await sl()) === 0 && await m.evaluate(() => !document.getElementById('bl-edge').classList.contains('hidden')), 'dedo na beirada: a faixa aparece, mas o quadro espera um instante');
+  ok(await m.evaluate(() => _dragState.overColEl.dataset.columnId) === cols[1], 'soltando ali, o alvo é a lista da beiradinha (a próxima)');
+  await m.waitForTimeout(700);
+  const step = await m.evaluate(() => blStep()), s1 = await sl();
+  ok(Math.abs(s1 - step) <= 2, `parado na beirada: o quadro anda UMA lista (${Math.round(s1)}px)`);
+  await glide({ x: wr1.right - 8, y: ep.y + 40 }, { x: wr1.x, y: ep.y + 40 }, 6); await m.waitForTimeout(700);
+  ok(Math.abs((await sl()) - s1) <= 2, 'saiu da beirada: o quadro para ali');
+  await drop();
+  ok((await colIdsOf(cols[1])).includes(e0[0]), 'soltou: o cartão foi pra lista que estava na tela (a 2ª)');
+  await m.evaluate(() => { document.getElementById('backlog-columns-wrapper').scrollLeft = 0; }); await m.waitForTimeout(400);
+  const hd = await rect(`[data-column-id="${cols[0]}"] .bl-cname`);
+  await press({ x: hd.left + 10, y: hd.y }); await m.waitForTimeout(900);
+  ok((await sl()) === 0 && await m.evaluate(() => document.getElementById('bl-edge').classList.contains('hidden') && !!colDrag), 'segurando o nome da lista parado, o quadro não sai andando');
+  await drop();
+
+  console.log('\nD) Arquivar e Excluir com o dedo:');
+  await m.evaluate(() => { document.getElementById('backlog-columns-wrapper').scrollLeft = 0; }); await m.waitForTimeout(400);
+  const d0 = await colIdsOf(cols[0]);
+  let dp = await rect(`[data-bl-card="${d0[0]}"] .bl-cn`);
+  await press(dp);
+  let za = await rect('#bl-drop-arq');
+  await glide(dp, { x: za.x, y: za.y });
+  ok(await m.evaluate(() => document.getElementById('bl-drop-arq').classList.contains('over') && !document.querySelector('.zoom-slot')), 'em cima de Arquivar: ele acende');
+  await foto(m, 'z_arquivar.png');
+  await drop();
+  ok(!(await colIdsOf(cols[0])).includes(d0[0]) && await m.evaluate((id) => archiveDb.some((a) => a.item && a.item.id === id), d0[0]), 'soltou: arquivado');
+  dp = await rect(`[data-bl-card="${d0[1]}"] .bl-cn`);
+  await press(dp);
+  za = await rect('#bl-drop-exc');
+  await glide(dp, { x: za.x, y: za.y });
+  ok(await m.evaluate(() => document.getElementById('bl-drop-exc').classList.contains('over')), 'em cima de Excluir: ele acende');
+  await drop();
+  ok(await m.evaluate((id) => !backlogDb.some((x) => x.id === id) && !archiveDb.some((a) => a.item && a.item.id === id), d0[1]) && await m.evaluate(() => /exclu/i.test(document.getElementById('undo-bar-msg').textContent)), 'soltou: excluído, com o Desfazer na barrinha');
+  await m.evaluate(() => fazUndo()); await m.waitForTimeout(300);
+  ok((await colIdsOf(cols[0])).includes(d0[1]), 'Desfazer traz de volta');
+
+  console.log('\nE) Pinça com dois dedos (1 ↔ 2):');
   const c = { x: wr.x, y: wr.y };
   const pinch = async (d0, d1) => { await touch('touchStart', { x: c.x - d0, y: c.y }, { x: c.x + d0, y: c.y }); await m.waitForTimeout(60); for (let i = 1; i <= 6; i++) { const d = d0 + (d1 - d0) * i / 6; await touch('touchMove', { x: c.x - d, y: c.y }, { x: c.x + d, y: c.y }); await m.waitForTimeout(25); } await touch('touchEnd'); await m.waitForTimeout(450); };
+  const nivel = () => m.evaluate(() => backlogZoomLevel());
   await touch('touchStart', { x: c.x - 120, y: c.y + 150 }, { x: c.x + 60, y: c.y - 150 }); await m.waitForTimeout(60);
   for (let i = 1; i <= 8; i++) { await touch('touchMove', { x: c.x - 120, y: c.y + 150 }, { x: c.x + 60, y: c.y - 150 + i * 35 }); await m.waitForTimeout(25); }
   await touch('touchEnd'); await m.waitForTimeout(300);
-  ok(await m.evaluate(() => document.getElementById('backlog-columns-wrapper').classList.contains('lists-zoom')), 'um dedo parado e outro rolando a lista não conta como pinça');
-  const nivel = () => m.evaluate(() => backlogZoomLevel());
+  ok(await nivel() === 1, 'um dedo parado e outro rolando a lista não conta como pinça');
+  await pinch(120, 50);
+  ok(await nivel() === 2 && (await geo()).inteiras === 2, 'fechar os dedos: 2 listas inteiras');
+  await pinch(120, 50);
+  ok(await nivel() === 2, 'no 2, fechar os dedos não faz nada');
   await pinch(50, 120);
-  ok(await nivel() === 1.5 && (await geo()).inteiras === 1, 'abrir os dedos aproxima um nível (2 → 1½)');
+  ok(await nivel() === 1 && (await geo()).inteiras === 1, 'abrir os dedos: 1 lista (a beiradinha)');
   await pinch(50, 120);
-  ok(await m.evaluate(() => !document.getElementById('backlog-columns-wrapper').classList.contains('lists-zoom') && localStorage.getItem('tb__lista_afastada') === '0'), 'abrir de novo: 1½ → uma lista por tela');
-  ok(await m.evaluate(() => { const w = document.getElementById('backlog-columns-wrapper'); return Math.round(w.children[0].getBoundingClientRect().width) === Math.round(w.getBoundingClientRect().width) && getComputedStyle(w.querySelector('.zoom-col-head')).display === 'none' && !!w.querySelector('[data-bl-card] .shrink-0') && getComputedStyle(w.querySelector('[data-bl-card] .shrink-0')).display !== 'none'; }), 'modo normal de volta: lista na largura toda, botões dos cartões e sem títulos extras');
+  ok(await nivel() === 1, 'no 1, abrir os dedos não faz nada');
   ok(!(await formOpen()) && await m.evaluate(() => !_dragState), 'a pinça não abre cartão nem começa arrasto');
-  await pinch(50, 120);
-  ok(await nivel() === 1, 'no normal, abrir os dedos não faz nada (não dá a volta)');
-  await pinch(120, 50);
-  ok(await m.evaluate(() => document.getElementById('backlog-columns-wrapper').classList.contains('lists-zoom') && localStorage.getItem('tb__lista_afastada') === '1') && await nivel() === 1.5, 'fechar os dedos afasta um nível (normal → 1½)');
-  await pinch(120, 50);
-  const p2 = await geo();
-  ok(await nivel() === 2 && p2.inteiras === 2, 'fechar de novo: 1½ → 2');
-  await pinch(120, 50);
-  const p3 = await geo();
-  ok(await nivel() === 3 && p3.inteiras === 3 && p3.badge === '3', 'e de novo: 2 → 3');
-  await pinch(120, 50);
-  ok(await nivel() === 3, 'no 3, fechar os dedos não faz nada');
-  ok(!(await formOpen()) && await m.evaluate(() => !_dragState && document.getElementById('backlog-zoom-menu').classList.contains('hidden')), 'nenhuma pinça abriu cartão, começou arrasto ou abriu o menu');
 
   console.log('\nF) A escolha fica guardada no aparelho:');
+  await m.evaluate(() => setBacklogZoom(2)); await m.waitForTimeout(200);
   await m.reload(); await m.waitForTimeout(900);
   await m.evaluate(() => openListSheet()); await m.waitForTimeout(600);
-  ok(await m.evaluate(() => document.getElementById('backlog-columns-wrapper').classList.contains('lists-zoom') && !!document.querySelector('#backlog-zoom-btn .ph-magnifying-glass-plus')), 'ao abrir o app de novo as listas já vêm afastadas, com o botão de aproximar');
-  ok(await nivel() === 3 && (await geo()).inteiras === 3, 'e no mesmo nível em que estavam (3)');
+  ok(await m.evaluate(() => document.getElementById('backlog-columns-wrapper').classList.contains('bl-two')) && (await geo()).inteiras === 2, 'ao abrir o app de novo: 2 listas, como estava');
   ok(await m.evaluate(() => !Object.keys(collectFazData ? (collectFazData().data || collectFazData()) : {}).some((k) => /lista_afastada|lista_zoom/.test(k))), 'a preferência não entra no backup');
-  await m.tap('#backlog-zoom-btn'); await m.waitForTimeout(250);
-  const fora = await rect(`[data-column-id="${cols[0]}"] [data-bl-card]`);
-  await m.touchscreen.tap(fora.x, fora.y); await m.waitForTimeout(350);
-  ok(await m.evaluate(() => document.getElementById('backlog-zoom-menu').classList.contains('hidden')) && !(await formOpen()), 'menu aberto + toque num cartão: só fecha o menu, não abre o cartão');
-  await escolher(1);
-  ok(await m.evaluate(() => !document.getElementById('backlog-columns-wrapper').classList.contains('lists-zoom') && !document.querySelector('#backlog-zoom-btn .zoom-badge')), 'escolher 1 no menu aproxima de volta (e a lupa fica sem número)');
-  await m.evaluate(() => { backlogColumnsDb.splice(1); backlogZoomOut = true; activeColumnId = backlogColumnsDb[0].id; renderBacklog(); }); await m.waitForTimeout(300);
-  const one = await m.evaluate(() => { const w = document.getElementById('backlog-columns-wrapper'); return { col: Math.round(w.children[0].getBoundingClientRect().width), area: Math.round(w.getBoundingClientRect().width), n: w.children.length }; });
-  ok(one.n === 1 && one.col === one.area - 20, `quem tem uma lista só vê ela compacta na largura toda (${one.col}px de ${one.area}px)`);
-  await foto(m, 'z_one.png');
-  console.log('\nG) Aba Assistente (V40.20.0):');
-  const abas = () => m.evaluate(() => {
-    const box = document.getElementById('btn-list-assistant').parentElement.getBoundingClientRect();
-    return [...document.querySelectorAll('[id^="btn-list-"]')].map((b) => { const r = b.getBoundingClientRect(); return { id: b.id, dentro: r.left >= box.left - 0.5 && r.right <= box.right + 0.5, cabe: b.scrollWidth <= b.clientWidth + 1, alto: Math.round(r.height) }; });
+  await m.evaluate(() => { localStorage.setItem('tb__lista_afastada', '1'); localStorage.setItem('tb__lista_zoom', '1.5'); });
+  await m.reload(); await m.waitForTimeout(900);
+  await m.evaluate(() => openListSheet()); await m.waitForTimeout(600);
+  ok(await m.evaluate(() => !document.getElementById('backlog-columns-wrapper').classList.contains('bl-two')) && (await geo()).peek >= 14, 'quem estava no 1½ (como na foto dele) abre com 1 lista e a beiradinha');
+  await foto(m, 'z_um.png');
+  await m.evaluate(() => { backlogColumnsDb.splice(1); activeColumnId = backlogColumnsDb[0].id; renderBacklog(); }); await m.waitForTimeout(300);
+  const one = await m.evaluate(() => { const w = document.getElementById('backlog-columns-wrapper'); return { col: Math.round(w.querySelector('.bl-col').getBoundingClientRect().width), area: Math.round(w.getBoundingClientRect().width), n: w.querySelectorAll('.bl-col').length }; });
+  ok(one.n === 1 && one.col === one.area - 38, `uma lista só: ela e o espaço da beiradinha (${one.col}px de ${one.area}px)`);
+  await m.reload(); await m.waitForTimeout(900);
+  console.log('\nG) Aba Assistente (V40.20.0; V40.53.0: entra pelo Menu e no topo fica só o ←):');
+  await m.evaluate(() => openHub()); await m.waitForTimeout(450);
+  await m.tap('.hub-tile[data-hub="assistant"]'); await m.waitForTimeout(300);
+  const topo = () => m.evaluate(() => {
+    const vis = (id) => { const e = document.getElementById(id); return !!e && !e.classList.contains('hidden') && e.getBoundingClientRect().width > 0; };
+    const t = document.getElementById('list-title'), bar = document.getElementById('list-topbar').getBoundingClientRect(), b = document.getElementById('list-menu-btn').getBoundingClientRect();
+    return { titulo: t.textContent, back: vis('list-menu-btn'), x: vis('list-close-btn'), cabe: t.scrollWidth <= t.clientWidth + 1 && bar.left >= -0.5 && bar.right <= innerWidth + 0.5, toque: b.width >= 36 && b.height >= 36, abas: document.querySelectorAll('[id^="btn-list-"]').length };
   });
   for (const largura of [390, 360]) {
     await m.setViewportSize({ width: largura, height: 844 }); await m.waitForTimeout(250);
-    const ab = await abas();
-    ok(ab.length === 6 && ab[0].id === 'btn-list-assistant' && ab[5].id === 'btn-list-goals' && ab.every((a) => a.dentro && a.cabe && a.alto === ab[1].alto), `tela de ${largura} px: as 6 abas cabem, sem cortar o texto (Assistente primeiro e Metas no fim, só os ícones)`);
+    const tp = await topo();
+    ok(tp.titulo === 'Assistente' && tp.back && !tp.x && tp.cabe && tp.toque && tp.abas === 0, `tela de ${largura} px: no topo só o ← e "Assistente" (a fileira de abas saiu)`);
   }
   await m.setViewportSize({ width: 390, height: 844 }); await m.waitForTimeout(200);
-  await m.tap('#btn-list-assistant'); await m.waitForTimeout(300);
   const as = await m.evaluate(() => {
     const f = document.getElementById('assistant-feed').getBoundingClientRect(), i = document.getElementById('assistant-input').getBoundingClientRect(), c = document.getElementById('assistant-chips');
     return { msgs: document.querySelectorAll('#assistant-feed > div').length, txt: document.getElementById('assistant-feed').textContent.slice(0, 40), inputNaTela: i.bottom <= innerHeight && i.top > f.top, chipsRolam: c.scrollWidth > c.clientWidth, feedH: Math.round(f.height) };
@@ -239,7 +240,10 @@ const { abrir } = require('./apoio');
   await foto(m, 'cel-assistente-contas.png');
 
   console.log('\nH) Aba Metas (V40.21.0):');
-  await m.tap('#btn-list-goals'); await m.waitForTimeout(350);
+  await m.tap('#list-menu-btn'); await m.waitForTimeout(350);
+  ok(await m.evaluate(() => !document.getElementById('view-hub').classList.contains('hidden') && document.getElementById('list-title').textContent === 'Menu' && !document.getElementById('list-close-btn').classList.contains('hidden')), 'o ← volta pro Menu (e lá fica o X de fechar)');
+  await m.tap('.hub-tile[data-hub="goals"]'); await m.waitForTimeout(350);
+  ok(await m.evaluate(() => document.getElementById('list-title').textContent === 'Metas'), 'Metas, pelo Menu: o título no topo');
   const mt0 = await m.evaluate(() => {
     const v = document.getElementById('view-goals'), lv = document.getElementById('goals-level').getBoundingClientRect(), nb = [...v.querySelectorAll('button')].find((b) => b.textContent.trim() === 'Nova meta').getBoundingClientRect();
     return { aberta: !v.classList.contains('hidden'), listas: [...document.querySelectorAll('#goals-container .goal-section h3')].map((b) => b.textContent.trim()), nivel: document.getElementById('goals-level-name').textContent, nivelNaTela: lv.top >= 0 && lv.bottom < innerHeight, botao: nb.bottom <= innerHeight && nb.top > lv.bottom };
@@ -729,92 +733,115 @@ const { abrir } = require('./apoio');
   await foto(m, 'cel-iphone-periodos.png');
   await m.evaluate(() => { closeAllSheets(); document.documentElement.style.removeProperty('--faz-safe-top'); });
   }
-  { // V40.33.0 (bloco próprio)
-  console.log('\nP) Mudar a lista de lugar com o dedo (V40.33.0):');
+  { // V40.33.0 (bloco próprio) — V40.53.0: pelo nome de cada lista, no próprio quadro
+  console.log('\nP) Mudar a lista de lugar com o dedo (V40.33.0; V40.53.0: segurando o nome dela no quadro):');
   await m.evaluate(() => { localStorage.clear(); }); await m.reload(); await m.waitForTimeout(900);
   await m.evaluate(() => { openListSheet(); switchListTab('backlog'); setBacklogZoom(2); }); await m.waitForTimeout(700);
   const C = await m.evaluate(() => backlogColumnsDb.map((c) => c.id));
   const ord = () => m.evaluate(() => backlogColumnsDb.map((c) => c.id));
   const dom = () => m.evaluate(() => [...document.getElementById('backlog-columns-wrapper').children].map((c) => c.dataset.columnId).filter(Boolean));
   const volta = () => m.evaluate((C) => { backlogColumnsDb.sort((a, b) => C.indexOf(a.id) - C.indexOf(b.id)); saveBacklogColumns(); undoBarHide(); document.getElementById('backlog-columns-wrapper').scrollLeft = 0; renderBacklog(); }, C);
-  const hsel = (c) => `#backlog-columns-wrapper > [data-column-id="${c}"] .zoom-col-head`;
+  const csel = (c) => `#backlog-columns-wrapper > [data-column-id="${c}"]`;
+  const pega = async (c) => { const r = await rect(csel(c) + ' .bl-cname'); return { x: r.left + 20, y: r.y }; };
+  const sl = () => m.evaluate(() => document.getElementById('backlog-columns-wrapper').scrollLeft);
   const meio = () => m.evaluate(() => {
     const w = document.getElementById('backlog-columns-wrapper'), g = document.querySelector('.bl-col-ghost'), s = document.querySelector('#backlog-columns-wrapper > .zoom-col-slot'), src = document.querySelector('.bl-col-src');
     const gr = g && g.getBoundingClientRect(), sr = s && s.getBoundingClientRect(), wr = w.getBoundingClientRect();
     return { ghost: !!g, gw: g ? g.offsetWidth : 0, gl: gr ? Math.round(gr.left) : 0, gt: gr ? Math.round(gr.top) : 0, gOn: !!gr && gr.right > 0 && gr.left < innerWidth,
       slot: !!s, sw: sr ? Math.round(sr.width) : 0, next: s && s.nextElementSibling ? s.nextElementSibling.dataset.columnId : null,
-      srcW: src ? Math.round(src.getBoundingClientRect().width) : -1, gone: !!src && src.classList.contains('bl-col-src-gone'), zoom3: w.classList.contains('zoom-3'), afast: w.classList.contains('lists-zoom'),
+      srcW: src ? Math.round(src.getBoundingClientRect().width) : -1, gone: !!src && src.classList.contains('bl-col-src-gone'), two: w.classList.contains('bl-two'),
       sl: w.scrollLeft, before: colDrag && colDrag.beforeId, wl: Math.round(wr.left), wr: Math.round(wr.right) };
   });
-  ok(await m.evaluate(() => getComputedStyle(document.querySelector('.zoom-col-head')).userSelect === 'none' && getComputedStyle(document.getElementById('backlog-column-head')).userSelect === 'none'), 'o nome da lista não seleciona texto ao segurar (nem o título de cada lista, nem o lá de cima)');
+  const limpo = () => m.evaluate(() => !document.querySelector('.bl-col-ghost, .zoom-col-slot, .bl-col-src') && colDrag === null && !_dragState && document.getElementById('bl-edge').classList.contains('hidden') && !document.getElementById('backlog-columns-wrapper').classList.contains('bl-drag'));
+  ok(await m.evaluate(() => [...document.querySelectorAll('.bl-col > .zoom-col-head')].every((h) => getComputedStyle(h).userSelect === 'none')), 'o nome da lista não seleciona texto ao segurar');
 
-  // P1: afastado, segurar o título da 1ª e arrastar até passar o meio da 2ª
-  const h0 = await rect(hsel(C[0])), h1 = await rect(hsel(C[1]));
-  const col0w = await m.evaluate((c) => Math.round(document.querySelector(`#backlog-columns-wrapper > [data-column-id="${c}"]`).getBoundingClientRect().width), C[0]);
+  // P1: 2 listas na tela: segurar o nome da 1ª e arrastar até passar o meio da 2ª
+  const h0 = await pega(C[0]);
+  const col0w = await m.evaluate((s) => Math.round(document.querySelector(s).getBoundingClientRect().width), csel(C[0]));
   await press(h0);
   const p0 = await meio();
-  ok(p0.ghost && p0.gw === col0w && !p0.slot && p0.srcW === col0w && !p0.gone, `segurou o título: a cópia da lista (${p0.gw}px) aparece e a de origem fica no lugar, apagada`);
-  await glide(h0, { x: h1.x + 40, y: h0.y + 6 });
+  ok(p0.ghost && p0.gw === col0w && !p0.slot && p0.srcW === col0w && !p0.gone && p0.two, `segurou o nome: a cópia da lista (${p0.gw}px) aparece e a de origem fica no lugar, apagada`);
+  const c1 = await rect(csel(C[1])), alvo1 = { x: c1.x + 30, y: h0.y + 6 };
+  await glide(h0, alvo1);
   const p1 = await meio();
-  ok(p1.slot && p1.next === C[2] && p1.gone && p1.srcW === 0 && Math.abs(p1.sw - col0w) <= 1, `arrastou pra direita: a lista de origem "sai" e o espaço tracejado (${p1.sw}px) abre depois da 2ª`);
-  ok(Math.abs(p1.gl - (p0.gl + (h1.x + 40 - h0.x))) <= 2 && p1.gt === p0.gt, 'a cópia anda com o dedo só na horizontal');
+  ok(p1.slot && p1.next === C[2] && p1.gone && p1.srcW === 0 && Math.abs(p1.sw - col0w) <= 1, `arrastou até passar o meio da 2ª: a de origem "sai" e o espaço tracejado (${p1.sw}px) abre depois da 2ª`);
+  ok(Math.abs(p1.gl - (p0.gl + (alvo1.x - h0.x))) <= 2 && p1.gt === p0.gt, 'a cópia anda com o dedo só na horizontal');
   await foto(m, 'cel-lista-arrastando.png');
   await drop();
-  ok((await ord()).join() === [C[1], C[0], C[2], C[3], C[4]].join() && (await dom()).join() === (await ord()).join(), 'soltou: a 1ª lista virou a 2ª (na tela e gravado)');
-  ok(await m.evaluate((c) => activeColumnId === c && !document.querySelector('.bl-col-ghost, .zoom-col-slot, .bl-col-src') && !_dragState && colDrag === null && document.getElementById('backlog-form-view').classList.contains('hidden'), C[0]), 'a lista movida fica ativa; não sobra nada na tela e nenhum cartão abriu');
+  ok((await ord()).join() === [C[1], C[0], ...C.slice(2)].join() && (await dom()).join() === (await ord()).join(), 'soltou: a 1ª lista virou a 2ª (na tela e gravado)');
+  ok(await m.evaluate((c) => activeColumnId === c, C[0]) && await limpo() && await m.evaluate(() => document.getElementById('backlog-form-view').classList.contains('hidden')), 'a lista movida fica ativa; não sobra nada na tela e nenhum cartão abriu');
   await m.waitForTimeout(200);
   ok(await m.evaluate(() => !document.getElementById('undo-bar').classList.contains('hidden') && document.getElementById('undo-bar-msg').textContent === 'Lista mudou de lugar'), 'barrinha: "Lista mudou de lugar"');
   await m.tap('#undo-bar-undo'); await m.waitForTimeout(400);
   ok((await ord()).join() === C.join() && (await dom()).join() === C.join(), 'Desfazer (com o dedo): a ordem volta');
 
-  // P2: segurar na borda: o quadro rola sozinho
+  // P2: parado na beirada, o quadro anda UMA lista por vez (antes corria sozinho e a lista caía lá longe)
   await volta(); await m.waitForTimeout(300);
-  const wrR = await rect('#backlog-columns-wrapper'), hh = await rect(hsel(C[0]));
-  await press(hh); await glide(hh, { x: wrR.right - 8, y: hh.y + 4 }, 10); await m.waitForTimeout(1500);
+  const wrR = await rect('#backlog-columns-wrapper'), hh = await pega(C[0]), passo = await m.evaluate(() => blStep());
+  await press(hh); await glide(hh, { x: wrR.right - 8, y: hh.y + 4 }, 10); await m.waitForTimeout(200);
+  ok((await sl()) === 0 && await m.evaluate(() => !document.getElementById('bl-edge').classList.contains('hidden')) && passo > 100, 'dedo na beirada: a faixa aparece e o quadro espera um instante');
+  await m.waitForTimeout(650);
+  const e1 = await sl();
+  ok(Math.abs(e1 - passo) <= 2, `parado lá: o quadro anda uma lista (${Math.round(e1)}px, a lista tem ${passo}px com o vão)`);
+  await m.waitForTimeout(900);
+  const e2 = await sl();
+  ok(Math.abs(e2 - 2 * passo) <= 2, `continua parado: anda mais uma (${Math.round(e2)}px), uma de cada vez`);
   const p2 = await meio();
   await drop();
   const o2 = await ord();
-  ok(p2.sl > 150 && o2.indexOf(C[0]) >= 3 && o2.length === 5, `segurando na borda direita o quadro rola sozinho (${Math.round(p2.sl)}px) e a lista cai lá na frente (${o2.indexOf(C[0]) + 1}ª)`);
-  ok(o2.join() === C.filter((c) => c !== C[0]).flatMap((c) => (c === p2.before ? [C[0], c] : [c])).concat(p2.before ? [] : [C[0]]).join(), 'cai exatamente onde o espaço tracejado estava');
+  ok(p2.slot && o2.join() === C.filter((c) => c !== C[0]).flatMap((c) => (c === p2.before ? [C[0], c] : [c])).concat(p2.before ? [] : [C[0]]).join() && o2.indexOf(C[0]) >= 2, `soltou: cai exatamente onde o espaço tracejado estava (${o2.indexOf(C[0]) + 1}ª)`);
+  ok(await limpo(), 'e a tela fica limpa (sem a faixa da beirada)');
 
-  // P3: rolar o quadro passando o dedo no título (sem segurar) continua rolando
+  // P3: rolar o quadro passando o dedo no nome (sem segurar) continua rolando
   await volta(); await m.waitForTimeout(300);
-  const hs = await rect(hsel(C[1]));
+  const hs = await pega(C[1]);
   await touch('touchStart', hs); await m.waitForTimeout(30);
-  await glide(hs, { x: hs.x - 150, y: hs.y }, 6); await touch('touchEnd'); await m.waitForTimeout(600);
+  await glide(hs, { x: hs.x - 150, y: hs.y }, 6); await touch('touchEnd'); await m.waitForTimeout(700);
   const p3 = await m.evaluate(() => ({ sl: document.getElementById('backlog-columns-wrapper').scrollLeft, d: colDrag }));
-  ok(p3.sl > 40 && p3.d === null && (await ord()).join() === C.join(), `passar o dedo no título sem segurar rola o quadro (${Math.round(p3.sl)}px), sem arrastar a lista`);
+  ok(p3.sl > 40 && p3.d === null && (await ord()).join() === C.join(), `passar o dedo no nome sem segurar rola o quadro (${Math.round(p3.sl)}px), sem arrastar a lista`);
 
-  // P4: modo normal: segurar o nome lá em cima
+  // P4: 1 lista na tela: segurando o nome, o quadro mostra 2 só enquanto arrasta; soltar em cima da lista do lado
   await volta(); await m.evaluate(() => setBacklogZoom(1)); await m.waitForTimeout(400);
   await m.evaluate((c) => scrollToColumn(c), C[1]); await m.waitForTimeout(900);
   const prefs = await m.evaluate(() => [localStorage.getItem('tb__lista_afastada'), localStorage.getItem('tb__lista_zoom')].join());
-  const tt = await rect('#backlog-column-title');
+  const tt = await pega(C[1]);
   await press(tt); await m.waitForTimeout(80);
   const q0 = await meio();
-  ok(q0.afast && q0.zoom3 && q0.ghost && q0.gOn && q0.srcW > 50, 'modo normal: segurou o nome e o quadro se afastou (3 por tela) com a lista "levantada" no meio da tela');
+  const alin = await m.evaluate((s) => Math.round(document.querySelector(s).getBoundingClientRect().left - document.getElementById('backlog-columns-wrapper').getBoundingClientRect().left), csel(C[1]));
+  ok(q0.two && q0.ghost && q0.gOn && q0.srcW > 50 && alin === 12, 'segurou o nome: o quadro mostra 2 listas (só durante o arrasto), com a lista segurada no começo da tela, "levantada"');
   await foto(m, 'cel-lista-normal-arrastando.png');
-  await glide(tt, { x: tt.x + 200, y: tt.y + 10 });
+  const c2r = await rect(csel(C[2]));
+  await glide(tt, { x: c2r.x + 30, y: tt.y + 10 });
   const q1 = await meio();
   await drop(); await m.waitForTimeout(300);
   const o4 = await ord(), exp4 = C.filter((c) => c !== C[1]);
   exp4.splice(q1.before ? exp4.indexOf(q1.before) : exp4.length, 0, C[1]);
-  ok(q1.slot && o4.join() === exp4.join() && o4.indexOf(C[1]) >= 2, `arrastou pra direita e soltou: a 2ª lista foi pra ${o4.indexOf(C[1]) + 1}ª`);
-  const q2 = await m.evaluate(() => { const w = document.getElementById('backlog-columns-wrapper'), wr = w.getBoundingClientRect(); const vis = [...w.children].find((c) => { const r = c.getBoundingClientRect(); return Math.abs(r.left + r.width / 2 - (wr.left + wr.width / 2)) < 20; }); return { afast: w.classList.contains('lists-zoom'), vis: vis && vis.dataset.columnId, ativa: activeColumnId, titulo: document.getElementById('backlog-column-title').innerText, nome: (backlogColumnsDb.find((c) => c.id === activeColumnId) || {}).name, prefs: [localStorage.getItem('tb__lista_afastada'), localStorage.getItem('tb__lista_zoom')].join() }; });
-  ok(!q2.afast && q2.vis === C[1] && q2.ativa === C[1] && q2.titulo === q2.nome && q2.prefs === prefs, 'o quadro volta ao normal mostrando a mesma lista (no lugar novo) e o zoom escolhido não mudou');
+  ok(q1.slot && o4.join() === exp4.join() && o4.indexOf(C[1]) === 2, 'soltou em cima da lista do lado: a 2ª foi pra 3ª, logo depois dela (e não 2 ou 3 listas pra frente)');
+  const q2 = await m.evaluate(() => { const w = document.getElementById('backlog-columns-wrapper'), wr = w.getBoundingClientRect(); const vis = [...w.children].find((c) => { const r = c.getBoundingClientRect(); return c.dataset.columnId && Math.abs(r.left - (wr.left + 12)) < 3; }); return { two: w.classList.contains('bl-two'), vis: vis && vis.dataset.columnId, ativa: activeColumnId, prefs: [localStorage.getItem('tb__lista_afastada'), localStorage.getItem('tb__lista_zoom')].join() }; });
+  ok(!q2.two && q2.vis === C[1] && q2.ativa === C[1] && q2.prefs === prefs, 'o quadro volta pra 1 lista mostrando a mesma lista (no lugar novo), e a escolha de 1 lista não mudou');
   await foto(m, 'cel-lista-normal-depois.png');
 
-  // P5: pelo menu dos 3 pontinhos
-  await volta(); await m.evaluate((c) => scrollToColumn(c), C[0]); await m.waitForTimeout(800);
-  await m.tap('#backlog-column-menu-btn'); await m.waitForTimeout(350);
+  // P5: toque cancelado pelo sistema no meio do arrasto: nada muda e o quadro volta pra 1 lista
+  await volta(); await m.waitForTimeout(400);
+  const tc = await pega(C[0]);
+  await press(tc);
+  const c1c = await rect(csel(C[1]));
+  await glide(tc, { x: c1c.x + 30, y: tc.y });
+  const hadSlot = await m.evaluate(() => !!document.querySelector('.zoom-col-slot'));
+  await drop('touchCancel');
+  ok(hadSlot && (await ord()).join() === C.join() && await limpo() && await m.evaluate(() => !document.getElementById('backlog-columns-wrapper').classList.contains('bl-two')), 'toque cancelado pelo sistema no meio: a ordem não muda, a tela limpa e volta pra 1 lista');
+
+  // P6: pelo ⋯ da lista
+  await volta(); await m.waitForTimeout(500);
+  await m.tap(csel(C[0]) + ' .bl-cmore'); await m.waitForTimeout(350);
   const mm = await m.evaluate(() => { const md = document.getElementById('column-menu-modal'), r = md.getBoundingClientRect(); const l = document.getElementById('column-menu-left'), rr = document.getElementById('column-menu-right'); return { vis: !md.classList.contains('hidden'), dentro: r.left >= 0 && r.right <= innerWidth && r.top >= 0 && r.bottom <= innerHeight, pos: document.getElementById('column-menu-pos').textContent, l: l.disabled, r: rr.disabled, lr: l.getBoundingClientRect().right <= rr.getBoundingClientRect().left }; });
-  ok(mm.vis && mm.dentro && mm.pos === 'Posição 1 de 5' && mm.l && !mm.r && mm.lr, 'menu da lista: inteiro na tela, "Posição 1 de 5", Esquerda apagada e Direita do lado');
+  ok(mm.vis && mm.dentro && mm.pos === `Posição 1 de ${C.length}` && mm.l && !mm.r && mm.lr, `o ⋯ da lista: menu inteiro na tela, "Posição 1 de ${C.length}", Esquerda apagada e Direita do lado`);
   await m.tap('#column-menu-right'); await m.waitForTimeout(250); await m.tap('#column-menu-right'); await m.waitForTimeout(250);
-  ok((await ord()).indexOf(C[0]) === 2 && await m.evaluate(() => document.getElementById('column-menu-pos').textContent === 'Posição 3 de 5' && !document.getElementById('column-menu-modal').classList.contains('hidden')), 'dois toques em Direita: a lista vai pra 3ª e o menu continua aberto ("Posição 3 de 5")');
+  ok((await ord()).indexOf(C[0]) === 2 && await m.evaluate((n) => document.getElementById('column-menu-pos').textContent === `Posição 3 de ${n}` && !document.getElementById('column-menu-modal').classList.contains('hidden'), C.length), 'dois toques em Direita: a lista vai pra 3ª e o menu continua aberto ("Posição 3 de …")');
   await foto(m, 'cel-lista-menu.png');
   await m.tap('#column-menu-modal [data-voltar]'); await m.waitForTimeout(350);
   ok(await m.evaluate(() => document.getElementById('column-menu-modal').classList.contains('hidden') && !document.getElementById('undo-bar').classList.contains('hidden') && document.getElementById('undo-bar-msg').textContent === 'Lista mudou de lugar'), 'Fechar: a barrinha do Desfazer aparece');
-  ok((await dom()).join() === (await ord()).join() && await m.evaluate((c) => { const w = document.getElementById('backlog-columns-wrapper'), el = document.querySelector(`#backlog-columns-wrapper > [data-column-id="${c}"]`), wr = w.getBoundingClientRect(), r = el.getBoundingClientRect(); return activeColumnId === c && Math.abs(r.left - wr.left) < 2; }, C[0]), 'no modo normal a tela já está na lista movida (lugar novo)');
+  ok((await dom()).join() === (await ord()).join() && await m.evaluate((c) => { const w = document.getElementById('backlog-columns-wrapper'), el = document.querySelector(`#backlog-columns-wrapper > [data-column-id="${c}"]`), wr = w.getBoundingClientRect(), r = el.getBoundingClientRect(); return activeColumnId === c && Math.abs(r.left - (wr.left + 12)) < 3; }, C[0]), 'a tela já está na lista movida (no lugar novo)');
   await volta(); await m.waitForTimeout(200);
   }
   await fim(errs.length ? '\nERROS DE PÁGINA: ' + errs.slice(0, 3).join(' | ') : '');

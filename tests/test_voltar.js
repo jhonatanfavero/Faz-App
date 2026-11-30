@@ -120,13 +120,24 @@ function fakeCW(w) {
   await voltar();
   ok(inicial(), 'formulário de Rotinas aberto mas a aba é Notas: voltar fecha a tela (não procura formulário escondido)');
   ev("closeRoutineForm(true)");
-  // menu do zoom das Listas
-  ev("openListSheet(); toggleBacklogZoomMenu();"); await sleep(5);
-  const zoomAntes = visivel('backlog-zoom-menu');
+  // V40.53.0: o "+ Adicionar cartão" aberto (o menu do zoom saiu: 1 ou 2 listas ficam no ⋯ do quadro)
+  ev("openListSheet(); blAddOpen(activeColumnId);"); await sleep(5);
+  const compAntes = !!d.getElementById('bl-add-input');
   await voltar();
-  ok(zoomAntes && !visivel('backlog-zoom-menu') && aberta('list-sheet'), 'menu do zoom aberto: voltar fecha só o menu');
+  ok(compAntes && !d.getElementById('bl-add-input') && aberta('list-sheet') && !!d.querySelector('.bl-add'), '"+ Adicionar cartão" aberto: voltar fecha só o campo');
   await voltar();
   ok(inicial(), 'e depois a tela');
+  // V40.53.0: do Menu, o caminho Quadros → um quadro e de volta
+  ev("openHub(); hubGo('backlog');"); await sleep(5);
+  const lq = visivel('qb-list-view');
+  ev("blOpenBoard('')"); await sleep(5);
+  const q = visivel('backlog-list-view') && !visivel('qb-list-view');
+  await voltar();
+  ok(lq && q && visivel('qb-list-view') && aberta('list-sheet'), 'Menu → Quadros → Pessoal: voltar volta pra lista dos quadros');
+  await voltar();
+  ok(visivel('view-hub') && aberta('list-sheet'), 'de novo: o Menu');
+  await voltar();
+  ok(inicial(), 'e de novo fecha');
 
   // ======================================================================================================
   console.log('\nD) + → Config e as outras telas:');

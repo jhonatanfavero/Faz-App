@@ -52,8 +52,9 @@ const EU = 'aaaaaaaa-1111-4111-8111-111111111111';
   const card = (id) => d.querySelector(`[data-bl-card="${id}"]`);
   const head = (id) => card(id).firstElementChild;
   ok(!d.querySelector('[data-bl-card] .ph-clock') && ![...d.querySelectorAll('[data-bl-card]')].some((c) => /\d+m\b|\d+h\b/.test(T(c.querySelector('.bl-card-sub')))), 'nenhum cartão mostra duração (nem o "⏱ 30m")');
-  ok(!card('bl_t1').querySelector('.bl-card-sub') && head('bl_t1').classList.contains('items-center') && !head('bl_t1').classList.contains('mb-2'), 'cartão sem checklist nem nota: só o nome (centrado com os botões, sem o respiro de baixo)');
-  ok(T(card('bl_t2').querySelector('.bl-card-sub')) === '3 itens · 1' && card('bl_t2').querySelector('.bl-card-sub .ph-note-pencil') && head('bl_t2').classList.contains('mb-2'), 'com checklist e nota: "3 itens · 📝 1" e o checklist embaixo');
+  ok(!card('bl_t1').querySelector('.bl-card-sub') && T(card('bl_t1').querySelector('.bl-cn')) === 'Ligar pro cartório', 'cartão sem checklist nem nota: só o nome (V40.53.0: e a mãozinha)');
+  const sp = [...card('bl_t2').querySelectorAll('.bl-card-sub .bl-sp')];
+  ok(sp.map(T).join('|') === '1/3|1' && sp[0].querySelector('.ph-check-square') && sp[1].querySelector('.ph-note-pencil'), 'com checklist e nota: "☑ 1/3" e "📝 1" embaixo do nome (V40.53.0: o checklist não aparece mais no cartão)');
   ok(/^\d+ ite(m|ns)$/.test(T($('list-btn-count'))) && !$('list-btn-time'), 'o botão da Lista: só quantas ("' + T($('list-btn-count')) + '"), sem o total de horas');
 
   console.log('\nB) Celular: a Ficha da tarefa (sem Duração; com Notas)');

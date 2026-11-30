@@ -193,13 +193,13 @@ const UID = '11111111-1111-1111-1111-111111111111';
   // ======================================================================================================
   console.log('\nD) O que continua igual:');
   ev(`setTlDays(3, '${D1}')`); await sleep(20);
-  // deslizar rápido pro lado: anda os dias da tela (não vira arrasto)
+  // deslizar rápido pro lado: anda um dia (V40.53.3; não vira arrasto)
   el = mini('f_a'); r = el.getBoundingClientRect();
   fire(el, 'touchstart', [[colX(0), r.top + 10]]);
   fire(el, 'touchmove', [[colX(0) - 120, r.top + 14]]);
   fire(el, 'touchend', []);
   await sleep(60);
-  ok(JSON.stringify(days()) === JSON.stringify(['2026-11-21', '2026-11-22', '2026-11-23']) && ev('blkDrag') === null, 'deslizar rápido pro lado em cima de um bloco: anda os 3 dias da tela (V40.52.0), sem arrastar');
+  ok(JSON.stringify(days()) === JSON.stringify(['2026-11-19', '2026-11-20', '2026-11-21']) && ev('blkDrag') === null, 'deslizar rápido pro lado em cima de um bloco: anda um dia (V40.53.3), sem arrastar');
   ev(`setTlDays(3, '${D1}')`); await sleep(20);
   // soltar um arrasto feito rápido pro lado não anda o dia
   el = mini('f_a'); r = el.getBoundingClientRect();

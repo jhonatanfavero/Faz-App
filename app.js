@@ -1434,7 +1434,7 @@ function tlRenderMulti() {
 // V40.49.0: arrastar pro lado troca o dia com 1, 2 ou 3 dias na tela; não na busca nem nas listas de filtro.
 function agSwipeOk() { return !showOnlyDelayed && !showOnlyCompleted && !(searchQuery && searchQuery.trim()); }
 // Pinça e arrastar pro lado na agenda. Dois dedos: um nível por gesto (só vale se os DOIS dedos se mexeram). Um dedo
-// pro lado (bem mais pro lado do que pra cima/baixo, rapidinho): anda um dia, só com vários dias na tela.
+// pro lado (bem mais pro lado do que pra cima/baixo, rapidinho): anda um dia (V40.53.3: com qualquer número de dias na tela).
 (function () {
     const sc = document.getElementById('timeline-scroll');
     if (!sc) return;
@@ -1473,8 +1473,9 @@ function agSwipeOk() { return !showOnlyDelayed && !showOnlyCompleted && !(search
         if (!s || !agSwipeOk() || blkDrag || isPhysicsBusy || subDrag || mbDragActive) return; // V40.31.0: soltar um bloco arrastado não anda o dia
         const dx = s.lx - s.x, dy = s.ly - s.y;
         if (Math.abs(dx) < 60 || Math.abs(dx) < Math.abs(dy) * 1.6 || Date.now() - s.t > 700) return;
-        const n = tlMulti() ? tlDays : 1; // V40.52.0: anda os dias que estão na tela (2 ou 3; com 1, um)
-        agShiftDays(dx < 0 ? n : -n);
+        // V40.53.3 (escolha dele em 30/11, "Celular também", junto com as setas do PC): anda UM dia, com 1, 2 ou 3 dias na
+        // tela (na V40.52.0 andava os dias da tela). A tira de cima continua andando 7 (pra pular a semana).
+        agShiftDays(dx < 0 ? 1 : -1);
     }, { passive: true });
 })();
 function tlTakeSlot() { const sl = sheetSlot; sheetSlot = null; tlSlotLabel(); return sl; }
@@ -4464,7 +4465,7 @@ window.exportFazBackup = async function() {
         payload = JSON.stringify({
             signature: FAZ_BACKUP_SIGNATURE,
             app: 'Faz / TimeBlock',
-            version: 'v40.53.2',
+            version: 'v40.53.3',
             exportedAt: new Date().toISOString(),
             summary: fazDataSummary(data),
             data: data

@@ -129,9 +129,9 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
   // arrastar pro lado
   ev('setTlDays(3)'); go(2026, 10, 16);
   fire(sc, 'touchstart', [[300, 400]]); fire(sc, 'touchmove', [[200, 410]]); fire(sc, 'touchend', []);
-  ok(ev('getActiveDateStr()') === '2026-11-19' && cols()[0].dataset.date === '2026-11-19', 'arrastar um dedo pra esquerda com 3 dias na tela: anda os 3 (19, 20, 21; V40.52.0, era um dia)');
+  ok(ev('getActiveDateStr()') === '2026-11-17' && cols()[0].dataset.date === '2026-11-17' && cols()[2].dataset.date === '2026-11-19', 'arrastar um dedo pra esquerda com 3 dias na tela: anda um dia (17, 18, 19; V40.53.3, na V40.52.0 andava os 3)');
   fire(sc, 'touchstart', [[100, 400]]); fire(sc, 'touchmove', [[220, 405]]); fire(sc, 'touchend', []);
-  ok(ev('getActiveDateStr()') === '2026-11-16', 'pra direita: volta os 3 (16)');
+  ok(ev('getActiveDateStr()') === '2026-11-16', 'pra direita: volta um (16)');
   fire(sc, 'touchstart', [[100, 400]]); fire(sc, 'touchmove', [[160, 600]]); fire(sc, 'touchend', []);
   ok(ev('getActiveDateStr()') === '2026-11-16', 'rolar pra baixo (mais vertical que horizontal) não troca o dia');
   ev('setTlDays(1)');

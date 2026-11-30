@@ -488,15 +488,15 @@ const { abrir } = require('./apoio');
   v = await ver();
   ok(v.dias === 3 && v.n === 3 && v.iguais && v.alinhados && v.nomesCabem && v.textoCabe, 'de novo: 3 dias, tudo no lugar');
   await foto(m, 'cel-agenda-3dias.png');
-  // arrastar um dedo pra esquerda: anda os dias da tela (V40.52.0: com 3 na tela, 3; era 1)
+  // arrastar um dedo pra esquerda: anda um dia (V40.53.3; na V40.52.0, com 3 na tela, andava 3)
   await touch('touchStart', { x: 320, y: 600 }); await m.waitForTimeout(30);
   for (let i = 1; i <= 6; i++) { await touch('touchMove', { x: 320 - i * 25, y: 600 + i }); await m.waitForTimeout(20); }
   await touch('touchEnd'); await m.waitForTimeout(400);
-  ok((await ver()).datas.join() === '2026-11-18,2026-11-19,2026-11-20', 'arrastar um dedo pra esquerda: anda os 3 dias da tela (18, 19 e 20)');
+  ok((await ver()).datas.join() === '2026-11-16,2026-11-17,2026-11-18', 'arrastar um dedo pra esquerda com 3 dias: anda um dia (16, 17 e 18)');
   await touch('touchStart', { x: 80, y: 600 }); await m.waitForTimeout(30);
   for (let i = 1; i <= 6; i++) { await touch('touchMove', { x: 80 + i * 25, y: 600 + i }); await m.waitForTimeout(20); }
   await touch('touchEnd'); await m.waitForTimeout(400);
-  ok((await ver()).datas.join() === '2026-11-15,2026-11-16,2026-11-17', 'pra direita: volta os 3 (15, 16 e 17)');
+  ok((await ver()).datas.join() === '2026-11-15,2026-11-16,2026-11-17', 'pra direita: volta um (15, 16 e 17)');
   // 360 px
   await m.setViewportSize({ width: 360, height: 740 }); await m.waitForTimeout(300);
   v = await ver();
@@ -677,17 +677,17 @@ const { abrir } = require('./apoio');
   await drop();
   ok(!(await getB('f_n_a')) && (await getB('f_n_s')).cards.length === 1, 'soltou: a Reunião virou cartão da sublista');
   await m.waitForTimeout(450);
-  // 5) deslizar rápido pro lado em cima de um bloco: anda os dias da tela (não arrasta)
+  // 5) deslizar rápido pro lado em cima de um bloco: anda um dia (V40.53.3; não arrasta)
   await m.evaluate((d0) => setTlDays(3, d0), DS[0]); await m.waitForTimeout(250);
   const rb = await rect(miniSel('f_n_b'));
   await touch('touchStart', { x: rb.x, y: rb.y }); await m.waitForTimeout(30);
   for (let i = 1; i <= 6; i++) { await touch('touchMove', { x: rb.x - i * 25, y: rb.y + i }); await m.waitForTimeout(20); }
   await touch('touchEnd'); await m.waitForTimeout(400);
-  ok((await dias()) === '2030-07-13,2030-07-14,2030-07-15' && (await getB('f_n_b')).date === DS[1] && await m.evaluate(() => blkDrag === null), 'deslizar rápido pro lado em cima de um bloco: anda os 3 dias da tela (V40.52.0), sem arrastar');
+  ok((await dias()) === '2030-07-11,2030-07-12,2030-07-13' && (await getB('f_n_b')).date === DS[1] && await m.evaluate(() => blkDrag === null), 'deslizar rápido pro lado em cima de um bloco: anda um dia (V40.53.3), sem arrastar');
   await touch('touchStart', { x: 80, y: rb.y }); await m.waitForTimeout(30);
   for (let i = 1; i <= 6; i++) { await touch('touchMove', { x: 80 + i * 25, y: rb.y + i }); await m.waitForTimeout(20); }
   await touch('touchEnd'); await m.waitForTimeout(400);
-  ok((await dias()) === DS.slice(0, 3).join(), 'e pra direita volta os 3');
+  ok((await dias()) === DS.slice(0, 3).join(), 'e pra direita volta um');
   // 6) tocar sem segurar abre o dia
   const rb2 = await rect(miniSel('f_n_b'));
   await m.touchscreen.tap(rb2.x, rb2.y); await m.waitForTimeout(400);

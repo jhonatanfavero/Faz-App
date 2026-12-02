@@ -1137,7 +1137,7 @@
         DEFAULT_COL: DEFAULT_COL, STEP: STEP, KINDS: KINDS, ORDERED: ORDERED, FIELDS: FIELDS, DEFAULT_TAGS: DEFAULT_TAGS, MONTH: MONTH, DEFAULT_GOAL_LISTS: DEFAULT_GOAL_LISTS,
         cleanOverrides: cleanOverrides, cleanMonths: cleanMonths, safeCards: safeCards, MAX_CARDS: MAX_CARDS, // V40.24.0
         stable: stable, same: same, validDate: validDate, assignPositions: assignPositions, fixTies: fixTies,
-        buildLocal: buildLocal, indexRows: indexRows, cleanRow: cleanRow, merge3: merge3, mergeKind: mergeKind,
+        buildLocal: buildLocal, indexRows: indexRows, cleanRow: cleanRow, sameRow: sameRow, merge3: merge3, mergeKind: mergeKind, // sameRow: V40.54.0 (o "ao vivo" reconhece o que o próprio aparelho mandou)
         plan: plan, materialize: materialize, materializeArchived: materializeArchived, baseFrom: baseFrom, aliveCount: aliveCount, MAP: MAP,
         prefsPlan: prefsPlan, prefTheme: prefTheme, prefHours: prefHours, // V40.32.0
         periodsPlan: periodsPlan, cleanPeriods: cleanPeriods, DEFAULT_PERIODS: DEFAULT_PERIODS, PERIODS_MAX: PERIODS_MAX // V40.41.0
@@ -1179,6 +1179,9 @@
     var sb = null, session = null, libPromise = null;
     var running = false, again = false, applying = false, manualPending = false;
     var debounceT = null, lastRunAt = 0, busyRetries = 0, lastError = null;
+    // V40.54.0: o "ao vivo" (ver liveEnsure): canal desta conta, canais dos donos das listas compartilhadas comigo, o que a
+    // última rodada mandou (pra reconhecer quando volta) e a base lida de tb__sync (relida quando ela muda)
+    var LV = { uid: null, ch: null, joined: false, donos: '', sh: [], sent: null, sentSh: {}, base: null };
 
     // ---------- helpers ----------
     function $(id) { return document.getElementById(id); }
@@ -1194,7 +1197,7 @@
         try { var s = JSON.parse(localStorage.getItem(STATE_KEY) || 'null'); return s && s.v === 1 ? s : null; }
         catch (e) { return null; }
     }
-    function writeState(s) { try { localStorage.setItem(STATE_KEY, JSON.stringify(s)); } catch (e) {} }
+    function writeState(s) { LV.base = null; try { localStorage.setItem(STATE_KEY, JSON.stringify(s)); } catch (e) {} } // V40.54.0: a base mudou (o "ao vivo" relê)
     function appUrl() { return location.origin + location.pathname.replace(/index\.html$/, ''); }
     function kanbanUrl() { try { return new URL('kanban.html', appUrl()).href; } catch (e) { return 'kanban.html'; } }
 
@@ -1281,8 +1284,9 @@
                 sb.auth.onAuthStateChange(function (event, s) {
                     session = s || null;
                     updateUI();
+                    if (!session || (LV.uid && LV.uid !== session.user.id)) setTimeout(liveStop, 0); // V40.54.0: saiu (ou trocou de conta): para de ouvir
                     // nunca chamar o Supabase direto aqui dentro (pode travar) → agenda
-                    if (session && (event === 'SIGNED_IN' || event === 'INITIAL_SESSION')) schedule(1200);
+                    if (session && (event === 'SIGNED_IN' || event === 'INITIAL_SESSION')) schedule(OPEN_MS); // V40.54.0: era 1200
                 });
                 return sb;
             });
@@ -1311,26 +1315,34 @@
 
     // Listas, tags, tarefas, rotinas...: lê tudo (são pequenas). Agenda e dias das metas (V40.21.0): só o que mudou
     // desde a última rodada (30s de folga); o restante da nuvem é igual à base guardada neste aparelho.
+    // V40.54.0: as partes vão todas juntas, na mesma ordem (antes, uma esperava a outra: no iPhone da Tania, em 02/12,
+    // a leitura levou 7 s ao abrir o app, e a tela ficava esse tempo com o que tinha antes). Se uma falhar, a rodada
+    // falha inteira, como antes.
     async function fetchAll(uid, st) {
-        var out = {}, cursors = {};
-        for (var i = 0; i < KINDS.length; i++) if (!INCREMENTAL[KINDS[i]]) out[KINDS[i]] = await fetchRows(KINDS[i], uid, 0);
-        for (var k in INCREMENTAL) {
+        var out = {}, cursors = {}, jobs = [];
+        KINDS.forEach(function (kind) {
+            if (INCREMENTAL[kind]) return;
+            jobs.push(fetchRows(kind, uid, 0).then(function (rows) { out[kind] = rows; }));
+        });
+        Object.keys(INCREMENTAL).forEach(function (k) {
             var cursor = (st && st[INCREMENTAL[k]]) || 0;
             // V40.34.0: quem vem de antes guardou os blocos sem o goal_id (a versão antiga nem lia). Lê a agenda
             // inteira uma vez só: senão a meta que o PC ligou enquanto o celular estava na versão antiga não chega,
             // e mexer naquele bloco aqui mandaria goal_id vazio por cima dela.
             var incremental = !!(st && st.base && st.base[k] && cursor) && !(k === 'blocos' && !(st.goalIds && st.colIds)); // V40.38.0: + colIds (campo novo nos blocos: relê a agenda uma vez)
-            var rows = await fetchRows(k, uid, incremental ? cursor - 30000 : 0);
-            rows.forEach(function (r) { var t = Date.parse(r.updated_at); if (t > cursor) cursor = t; });
-            if (incremental) {
-                var byId = {}, base = st.base[k];
-                Object.keys(base).forEach(function (id) { byId[id] = Object.assign({}, base[id], { id: id }); });
-                rows.forEach(function (r) { byId[r.id] = r; });
-                rows = Object.keys(byId).map(function (id) { return byId[id]; });
-            }
-            out[k] = rows;
-            cursors[k] = cursor;
-        }
+            jobs.push(fetchRows(k, uid, incremental ? cursor - 30000 : 0).then(function (rows) {
+                rows.forEach(function (r) { var t = Date.parse(r.updated_at); if (t > cursor) cursor = t; });
+                if (incremental) {
+                    var byId = {}, base = st.base[k];
+                    Object.keys(base).forEach(function (id) { byId[id] = Object.assign({}, base[id], { id: id }); });
+                    rows.forEach(function (r) { byId[r.id] = r; });
+                    rows = Object.keys(byId).map(function (id) { return byId[id]; });
+                }
+                out[k] = rows;
+                cursors[k] = cursor;
+            }));
+        });
+        await Promise.all(jobs);
         return { remote: out, cursors: cursors };
     }
 
@@ -1489,8 +1501,12 @@
             var st = readState();
             var firstSync = !st || st.userId !== uid || !st.base;
             if (!firstSync) migrateArchived(st);
-            var fetched = await fetchAll(uid, firstSync ? null : st);
-            var shF = await shFetchPhase(uid, manual, reason === 'quadros'); // V40.47.0: quadros e listas compartilhadas comigo
+            // V40.54.0: a sua parte e a dos quadros (V40.47.0) são lidas ao mesmo tempo (antes, uma depois da outra)
+            var shP = shFetchPhase(uid, manual, reason === 'quadros'); // quadros e listas compartilhadas comigo (nunca dá erro: falhou = null)
+            var fetched;
+            try { fetched = await fetchAll(uid, firstSync ? null : st); }
+            catch (e) { shFresh = true; throw e; } // a dos quadros fica pra próxima rodada
+            var shF = await shP;
             var remote = fetched.remote;
 
             // Daqui até applyLocal é tudo síncrono: nenhuma ação do usuário entra no meio.
@@ -1520,6 +1536,7 @@
             if (KINDS.some(function (k) { return p.changed[k]; })) applyLocal(p);
             var shA = shF ? shApplyPhase(uid, shF) : null; // V40.47.0
 
+            liveSent(p.push); // V40.54.0: o "ao vivo" vai receber de volta o que sobe agora (e não precisa de outra rodada)
             await pushAll(uid, p.push);
             writeState({ v: 1, userId: uid, email: session.user.email || '', base: CORE.baseFrom(p.merged), cursorBlocos: fetched.cursors.blocos, cursorMetasDias: fetched.cursors.metas_dias, arch: 1, goalIds: 1, colIds: 1, lastSyncAt: Date.now() }); // goalIds: V40.34.0; colIds: V40.38.0
             lastError = null;
@@ -1528,6 +1545,7 @@
             else if (novosTipos) toast('☁️ Rotinas, notas e finanças agora também vão pro computador');
             if (shA) await shPushPhase(uid, shA); // V40.47.0
             await syncPrefs(manual); // V40.32.0: cor e horário do dia (nos 2 sentidos)
+            liveEnsure(uid); // V40.54.0: daqui em diante, o que mudar na nuvem chega na hora
         } catch (e) {
             lastError = e;
             console.warn('[FazSync]', e);
@@ -1634,9 +1652,12 @@
         mine.forEach(function (m) { var q = CORE.uuidRef(m.quadro); if (q && qids.indexOf(q) < 0) qids.push(q); });
         var quadros = [], membros = [], listas = [];
         if (qids.length) {
-            quadros = await shPages(function () { return sb.from('quadros').select('id,dono,nome').in('id', qids).order('id'); });
-            membros = await shPages(function () { return sb.from('quadros_membros').select('quadro,membro,email,papel').in('quadro', qids).order('quadro'); });
-            listas = await shPages(function () { return sb.from('listas').select('user_id,id,name,created_ms,quadro_id,deleted').in('quadro_id', qids).order('id'); });
+            var tres = await Promise.all([ // V40.54.0: os três juntos (antes, um depois do outro)
+                shPages(function () { return sb.from('quadros').select('id,dono,nome').in('id', qids).order('id'); }),
+                shPages(function () { return sb.from('quadros_membros').select('quadro,membro,email,papel').in('quadro', qids).order('quadro'); }),
+                shPages(function () { return sb.from('listas').select('user_id,id,name,created_ms,quadro_id,deleted').in('quadro_id', qids).order('id'); })
+            ]);
+            quadros = tres[0]; membros = tres[1]; listas = tres[2];
         }
         return CORE.sharedShape(uid, quadros, membros, listas);
     }
@@ -1651,13 +1672,11 @@
         var F = { got: null, fetched: {}, failed: {} };
         try {
             F.got = await shFetch(uid);
-            var ds = Object.keys(F.got.donos);
-            for (var i = 0; i < ds.length; i++) {
-                var d = ds[i], ids = Object.keys(F.got.donos[d].lists);
-                try {
-                    F.fetched[d] = await shPages(function () { return sb.from('tarefas').select(SELECT.tarefas).eq('user_id', d).in('column_id', ids).order('id'); });
-                } catch (e) { F.failed[d] = true; console.warn('[FazSync] lista compartilhada', e); }
-            }
+            await Promise.all(Object.keys(F.got.donos).map(function (d) { // V40.54.0: as tarefas de cada dono, todas juntas
+                var ids = Object.keys(F.got.donos[d].lists);
+                return shPages(function () { return sb.from('tarefas').select(SELECT.tarefas).eq('user_id', d).in('column_id', ids).order('id'); })
+                    .then(function (rows) { F.fetched[d] = rows; }, function (e) { F.failed[d] = true; console.warn('[FazSync] lista compartilhada', e); });
+            }));
         } catch (e) {
             if (shMissing(e)) { shOff = true; return null; } // a nuvem ainda não tem os quadros: o app segue como antes
             console.warn('[FazSync] quadros', e);
@@ -1804,6 +1823,7 @@
         var plans = A.plans, st = A.st, got = A.got, failed = A.failed, now = shCols();
         for (var d2 in plans) {
             var p2 = plans[d2], ok = true;
+            liveSentSh(d2, p2.push); // V40.54.0
             for (var j = 0; j < p2.push.length; j += 500) {
                 var chunk = p2.push.slice(j, j + 500).map(function (r) { return Object.assign({ user_id: d2 }, r); });
                 var res = await sb.from('tarefas').upsert(chunk, { onConflict: 'user_id,id' });
@@ -2071,6 +2091,7 @@
         try { if (window.FazAvisos) await window.FazAvisos.esquecer(); } catch (e) {} // V40.42.0: os avisos deste aparelho eram da conta que está saindo
         try { if (sb) await sb.auth.signOut(); } catch (e) {}
         session = null;
+        liveStop(); // V40.54.0
         shClearLocal(); // V40.47.0
         updateUI();
         if (silent !== true) toast('Você saiu da conta');
@@ -2083,13 +2104,96 @@
         } catch (e) { toast(url); }
     };
 
+    // ---------- ao vivo (V40.54.0) ----------
+    // Pedido dele em 02/12 (09h51): "tem como deixar mais rápido a sincronização?". Com o app aberto, o celular passa a
+    // ouvir a nuvem, como o PC já fazia: o que outro aparelho mudar dispara uma rodada em menos de 1 s (antes, só no
+    // "tique" de 60 s ou ao voltar pro app). Ouve as tabelas desta conta e as tarefas e listas de cada dono que tem lista
+    // compartilhada comigo (as regras do banco só mandam o que eu posso ver). O que este aparelho mesmo mandou volta
+    // igual ao que ele já tem e não dispara nada. Com o app em segundo plano o iPhone corta a conexão; ao voltar, a
+    // rodada de sempre (visibilitychange) cobre o que mudou no meio, e a conexão volta sozinha.
+    var LIVE_MS = 600;
+    // Ao abrir o app, a 1ª rodada começa logo (era 1,5 s depois: a tela já está desenhada nessa hora)
+    var OPEN_MS = 300;
+    function liveKick(sh) {
+        if (!session) return;
+        if (sh) shFresh = true; // mudou uma lista compartilhada: a rodada relê os quadros também
+        if (running) { again = true; return; }
+        schedule(LIVE_MS);
+    }
+    function liveIndex(rows) {
+        var m = {};
+        (rows || []).forEach(function (r) { if (r && r.id != null) m[String(r.id)] = r; });
+        return m;
+    }
+    function liveSent(push) { LV.sent = {}; KINDS.forEach(function (k) { LV.sent[k] = liveIndex(push && push[k]); }); }
+    function liveSentSh(d, rows) { LV.sentSh[d] = liveIndex(rows); }
+    function liveBase() {
+        if (!LV.base) { var st = readState(); LV.base = (st && st.base) || {}; }
+        return LV.base;
+    }
+    // A linha que chegou é igual ao que este aparelho já tem (a base da última rodada) ou acabou de mandar?
+    function liveKnown(kind, raw, base, sent) {
+        if (!raw || raw.id == null) return false;
+        var id = String(raw.id), r = CORE.indexRows(kind, [raw])[id];
+        if (!r) return true; // fora do formato: a rodada também deixaria de fora
+        var s = sent && sent[id], b = base && base[id];
+        return !!((s && CORE.sameRow(kind, r, CORE.cleanRow(kind, s))) || (b && CORE.sameRow(kind, r, CORE.cleanRow(kind, Object.assign({}, b, { id: id })))));
+    }
+    function liveMine(kind, p) {
+        if (!p || p.eventType === 'DELETE' || !liveKnown(kind, p.new, liveBase()[kind], LV.sent && LV.sent[kind])) liveKick(false);
+    }
+    function liveTheirs(d, kind, p) {
+        if (kind === 'tarefas' && p && p.eventType !== 'DELETE') {
+            var st = shRead(LV.uid), b = st && st.donos && st.donos[d] && st.donos[d].base;
+            if (liveKnown('tarefas', p.new, b, LV.sentSh[d])) return;
+        }
+        liveKick(true);
+    }
+    function liveEnsure(uid) {
+        if (!sb || typeof sb.channel !== 'function' || !session || session.user.id !== uid) return;
+        if (LV.uid !== uid || !LV.ch) {
+            liveStop();
+            LV.uid = uid;
+            var ch = sb.channel('faz-cel-' + uid);
+            KINDS.forEach(function (k) {
+                ch.on('postgres_changes', { event: '*', schema: 'public', table: k, filter: 'user_id=eq.' + uid }, function (p) { if (LV.ch === ch) liveMine(k, p); });
+            });
+            ch.subscribe(function (status) {
+                if (status !== 'SUBSCRIBED' || LV.ch !== ch) return;
+                if (LV.joined) liveKick(false); // voltou depois de cair (o iPhone corta em segundo plano): pega o que mudou no meio
+                LV.joined = true;
+            });
+            LV.ch = ch;
+        }
+        var st = shRead(uid), donos = Object.keys((st && st.donos) || {}).filter(function (d) { return CORE.uuidRef(d) && d !== uid; }).sort();
+        if (donos.join(',') === LV.donos) return;
+        liveStopSh();
+        LV.donos = donos.join(',');
+        donos.forEach(function (d) {
+            var c = sb.channel('faz-cel-sh-' + d);
+            c.on('postgres_changes', { event: '*', schema: 'public', table: 'tarefas', filter: 'user_id=eq.' + d }, function (p) { if (LV.sh.indexOf(c) >= 0) liveTheirs(d, 'tarefas', p); });
+            c.on('postgres_changes', { event: '*', schema: 'public', table: 'listas', filter: 'user_id=eq.' + d }, function (p) { if (LV.sh.indexOf(c) >= 0) liveTheirs(d, 'listas', p); });
+            c.subscribe();
+            LV.sh.push(c);
+        });
+    }
+    function liveStopSh() {
+        LV.sh.forEach(function (c) { try { sb.removeChannel(c); } catch (e) {} });
+        LV.sh = []; LV.donos = ''; LV.sentSh = {};
+    }
+    function liveStop() {
+        if (LV.ch && sb) { try { sb.removeChannel(LV.ch); } catch (e) {} }
+        if (sb) liveStopSh();
+        LV.ch = null; LV.uid = null; LV.joined = false; LV.sent = null; LV.base = null;
+    }
+
     // ---------- boot ----------
     function boot() {
         updateUI();
         if (!configured) return;
         if (hasStoredSession() || urlHasAuth()) {
             ensureClient().then(function () { return sb.auth.getSession(); })
-                .then(function (r) { session = (r && r.data && r.data.session) || null; updateUI(); if (session) schedule(1500); })
+                .then(function (r) { session = (r && r.data && r.data.session) || null; updateUI(); if (session) schedule(OPEN_MS); }) // V40.54.0: era 1500
                 .catch(function () { updateUI(); });
         }
         document.addEventListener('visibilitychange', function () {

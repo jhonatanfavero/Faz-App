@@ -175,7 +175,9 @@ server.storedSession = { access_token: 'tok', user: { id: UID, email: 'pessoa@te
 
   console.log('\nF) Versão:');
   const sw = fs.readFileSync(path.join(REPO, 'sw.js'), 'utf8');
-  ok(/const CACHE_NAME = 'timeblock-v40-53-4';/.test(sw) && /\/\/ V10\.67 - v40\.53\.4 /.test(sw) && /v40\.53\.4<\/div>/.test(fs.readFileSync(path.join(REPO, 'index.html'), 'utf8')) && /v40\.53\.4<\/div>/.test(page) && /version: 'v40\.53\.4'/.test(fs.readFileSync(path.join(REPO, 'app.js'), 'utf8')), 'v40.53.4 (V10.67) no sw.js, nos dois selos e no app.js');
+  // (da V40.54.0 em diante, o número é o do sw.js: a suíte da versão nova confere qual é)
+  const vNum = ((sw.match(/const CACHE_NAME = 'timeblock-v(\d+-\d+-\d+)';/) || [])[1] || '').replace(/-/g, '.'), vRe = vNum.replace(/\./g, '\\.');
+  ok(/^40\.(53\.([4-9]|\d\d)|5[4-9]\.\d+|[6-9]\d\.\d+)$/.test(vNum) && /\/\/ V10\.67 - v40\.53\.4 /.test(sw) && new RegExp(`v${vRe}<\\/div>`).test(fs.readFileSync(path.join(REPO, 'index.html'), 'utf8')) && new RegExp(`v${vRe}<\\/div>`).test(page) && new RegExp(`version: 'v${vRe}'`).test(fs.readFileSync(path.join(REPO, 'app.js'), 'utf8')), `v${vNum} (da V40.53.4 em diante) no sw.js, nos dois selos e no app.js`);
   ok(/V40\.53\.4 \(pedido dele em 30\/11, 14h50/.test(page), 'o comentário da V40.53.4 no kanban.html');
   ok(!errors.length, 'nenhum erro na tela do PC' + (errors.length ? ': ' + errors.slice(0, 2).join(' | ') : ''));
 

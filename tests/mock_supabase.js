@@ -383,7 +383,7 @@ function makeCreateClient(s) {
       },
       channel(name) {
         const ch = { name, uid: session && session.user && session.user.id, handlers: [], on(type, f, cb) { this.handlers.push({ f, cb }); return this; },
-          subscribe(cb) { s.channels.push(ch); setTimeout(() => cb && cb('SUBSCRIBED'), 0); return ch; } };
+          subscribe(cb) { this.cb = cb; s.channels.push(ch); setTimeout(() => cb && cb('SUBSCRIBED'), 0); return ch; } }; // V40.54.0: this.cb (o teste simula a conexão caindo e voltando)
         return ch;
       },
       removeChannel(ch) { s.channels = s.channels.filter((c) => c !== ch); },

@@ -25,7 +25,8 @@ module.exports = async function boot(REPO, storage, opts = {}) {
   w.scrollTo = () => {};
   w.HTMLElement.prototype.scrollIntoView = function () {}; w.HTMLElement.prototype.scrollTo = function () {};
   const server = opts.server || makeServer();
-  w.supabase = { createClient: makeCreateClient(server) };
+  // V40.54.0: opts.wrapClient(c) pode embrulhar o cliente (o teste mede os pedidos: quantos ao mesmo tempo, quando)
+  w.supabase = { createClient: (...a) => { const c = makeCreateClient(server)(...a); return (opts.wrapClient && opts.wrapClient(c)) || c; } };
   for (const f of ['app.js', 'faz-config.js', 'metas.js', 'assistente.js', 'sync.js', 'avisos.js']) { const s = w.document.createElement('script'); s.textContent = fs.readFileSync(path.join(REPO, f), 'utf8'); w.document.body.appendChild(s); }
   w.eval('showToast = function(m){ window.__toasts = (window.__toasts||[]).concat([m]); }');
   await new Promise((r) => setTimeout(r, 300));

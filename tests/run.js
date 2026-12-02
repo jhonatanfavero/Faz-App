@@ -69,6 +69,7 @@ const SUITES = [
     ['V40.53.2: PC, as setas da Agenda andam um dia (com qualquer número de dias na tela)', 'test_v40532.js', [ROOT, DADOS]],
     ['V40.53.3: celular, deslizar a agenda anda um dia (com 1, 2 ou 3 dias na tela)', 'test_v40533.js', [ROOT, DADOS]],
     ['V40.53.4: PC, atalhos do zoom (Ctrl +, Ctrl − e Ctrl 0) nas Listas e na Semana; quadro novo abre no meio de uma releitura', 'test_v40534.js', [ROOT, DADOS]],
+    ['V40.54.0: celular, sincronização mais rápida (tudo junto, começa logo, ouve a nuvem com o app aberto)', 'test_v40540.js', [ROOT, DADOS]],
     ['Texto digitado nunca vira HTML', 'test_injecao.js', [ROOT]],
 ];
 // A versão tem que ser a mesma no selo do celular, no selo do PC, no cache do service worker, no backup e no package.json.

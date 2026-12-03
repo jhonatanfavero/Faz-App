@@ -849,7 +849,7 @@
                         </div>
                         <div class="flex flex-col">
                             <span class="font-bold text-zinc-800 text-sm">Aparência</span>
-                            <span class="text-[11px] text-zinc-500 font-medium">Cores e temas do app</span>
+                            <span class="text-[11px] text-zinc-500 font-medium">Cor do app e fundo dos quadros</span>
                         </div>
                     </div>
                     <i class="ph ph-caret-right text-zinc-400"></i>
@@ -973,6 +973,14 @@
                         <button type="button" class="theme-color-btn w-10 h-10 rounded-full border-2 border-transparent" style="background-color: #ec4899;" data-color="#ec4899" onclick="selectThemeColor(this)"></button>
                         <button type="button" class="theme-color-btn w-10 h-10 rounded-full border-2 border-transparent" style="background-color: #14b8a6;" data-color="#14b8a6" onclick="selectThemeColor(this)"></button>
                     </div>
+                </div>
+
+                <!-- V40.55.0: o fundo dos quadros (uma cor pra todos: o Pessoal e cada quadro). Vai na conta: vale aqui e no PC.
+                     Desenhado pelo paintBoardBgPicker() (app.js) -->
+                <p class="text-xs text-zinc-500 font-bold uppercase tracking-wider mb-3">Fundo dos quadros</p>
+                <div class="bg-zinc-50 border border-zinc-200 rounded-xl p-4 mb-4">
+                    <div id="board-bg-picker" class="bbg-grid" role="radiogroup" aria-label="Fundo dos quadros"></div>
+                    <p class="text-[11.5px] text-zinc-500 font-medium leading-snug mt-3">Uma cor pra todos os quadros (o Pessoal também). Vale aqui e no PC.</p>
                 </div>
             </div>
 
@@ -1641,7 +1649,7 @@
         <!-- V40.5.1-fix9: badge de versão pra debug. Fica MUITO pequeno no canto inferior direito,
              permitindo verificar SEMPRE qual versão do app está rodando. Se aparecer 'fix9' mas
              user reclama de bug antigo = cache não atualizou. -->
-        <div class="absolute bottom-1 right-2 text-[8px] text-zinc-300 font-mono z-[5] pointer-events-none select-none">v40.54.0</div>
+        <div class="absolute bottom-1 right-2 text-[8px] text-zinc-300 font-mono z-[5] pointer-events-none select-none">v40.55.0</div>
 
     </div>
 

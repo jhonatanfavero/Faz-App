@@ -4465,7 +4465,7 @@ window.exportFazBackup = async function() {
         payload = JSON.stringify({
             signature: FAZ_BACKUP_SIGNATURE,
             app: 'Faz / TimeBlock',
-            version: 'v40.54.0',
+            version: 'v40.55.0',
             exportedAt: new Date().toISOString(),
             summary: fazDataSummary(data),
             data: data
@@ -4612,7 +4612,7 @@ function applyFazImport(parsed) {
 
     // 2) Limpa chaves de dados atuais (tb_ mas não tb__) e grava as do backup.
     try {
-        const prefsBefore = fazPrefsKeys(), periodsBefore = fazPeriodsRaw();
+        const prefsBefore = fazPrefsKeys(), periodsBefore = fazPeriodsRaw(), boardBefore = fazBoardKey();
         const shared = fazSharedSnapshot(); // V40.47.0: as listas compartilhadas ficam como estão
         const toRemove = [];
         for (let i = 0; i < localStorage.length; i++) {
@@ -4624,6 +4624,7 @@ function applyFazImport(parsed) {
         fazSharedPutBack(shared);
         fazPrefsStampIfChanged(prefsBefore); // V40.32.0: a cor e o horário do backup valem também no PC
         fazPeriodsStampIfChanged(periodsBefore); // V40.41.0: e os períodos
+        fazBoardStampIfChanged(boardBefore); // V40.55.0: e o fundo dos quadros
     } catch (e) {
         showToast('Erro ao gravar 😕 Revertendo...');
         try {
@@ -4650,7 +4651,7 @@ window.undoFazImport = function() {
     if (!confirm('Desfazer a última restauração e voltar ao estado de ' + quando + '?')) return;
 
     try {
-        const prefsBefore = fazPrefsKeys(), periodsBefore = fazPeriodsRaw();
+        const prefsBefore = fazPrefsKeys(), periodsBefore = fazPeriodsRaw(), boardBefore = fazBoardKey();
         const shared = fazSharedSnapshot(); // V40.47.0: as listas compartilhadas ficam como estão agora
         const toRemove = [];
         for (let i = 0; i < localStorage.length; i++) {
@@ -4663,6 +4664,7 @@ window.undoFazImport = function() {
         fazSharedPutBack(shared);
         fazPrefsStampIfChanged(prefsBefore); // V40.32.0
         fazPeriodsStampIfChanged(periodsBefore); // V40.41.0
+        fazBoardStampIfChanged(boardBefore); // V40.55.0
         localStorage.removeItem(FAZ_ROLLBACK_KEY);
         showToast('Estado anterior restaurado! Recarregando... ✅');
         setTimeout(() => location.reload(), 900);
@@ -4992,7 +4994,48 @@ function listTopSync() {
     show('board-more-btn', boards && blView === 'board');
     const sheet = $('list-sheet');
     if (sheet) sheet.classList.toggle('lt-full', boards); // os Quadros vão de ponta a ponta (a beiradinha encosta na borda)
+    blBgSync(boards && blView === 'board'); // V40.55.0: o fundo colorido, só dentro de um quadro
 }
+
+// ---- V40.55.0: FUNDO DOS QUADROS ----
+// Pedido dele (03/12): "alterar a cor do fundo ali dos quadros, ali junto onde mexe na aparência do aplicativo".
+// Escolha dele: uma cor pra todos (o Pessoal e cada quadro), em Config → Aparência (no PC, Configurações → Aparência).
+// Fica em tb_board_bg ('#rrggbb'; sem nada = o fundo padrão, branco) e vai na conta com a hora dele, tb__board_at (deste
+// aparelho, fora do backup; o sync.js cuida: CORE.boardPlan). Aparece só dentro de um quadro: na lista dos quadros, no
+// Menu e com a Ficha aberta (.fx-open, o CSS confere) fica o branco de sempre. As listas continuam cinza-claro por
+// cima da cor e o topo (o ←, o nome e o ⋯) fica branco. var (não let): o renderBacklog pode rodar antes desta linha.
+var BOARD_BGS = [['', 'Padrão'], ['#0079bf', 'Azul'], ['#0e7490', 'Oceano'], ['#1f845a', 'Verde'], ['#b9580f', 'Laranja'],
+    ['#c9372c', 'Vermelho'], ['#89609e', 'Roxo'], ['#b83280', 'Rosa'], ['#5f6b7a', 'Cinza'], ['#2b3440', 'Grafite']]; // a mesma do PC (kanban.html)
+function fazBoardBgClean(c) { c = String(c == null ? '' : c).toLowerCase(); return /^#[0-9a-f]{6}$/.test(c) ? c : ''; } // vai no CSS: só #rrggbb
+var boardBg = (function () { try { return fazBoardBgClean(localStorage.getItem('tb_board_bg')); } catch (e) { return ''; } })();
+// Cor clara (a letra branca não chega a 3:1) → letra escura por cima. As da paleta são todas escuras; esta é pra cor
+// que vier de fora (de uma versão futura, pela conta).
+function fazBgIsLight(hex) {
+    const ch = [1, 3, 5].map(i => parseInt(hex.slice(i, i + 2), 16) / 255).map(v => v <= 0.03928 ? v / 12.92 : Math.pow((v + 0.055) / 1.055, 2.4));
+    return 1.05 / (0.2126 * ch[0] + 0.7152 * ch[1] + 0.0722 * ch[2] + 0.05) < 3;
+}
+function blBgSync(onBoard) {
+    const sh = document.getElementById('list-sheet');
+    if (!sh) return;
+    const c = onBoard ? (boardBg || '') : '';
+    sh.classList.toggle('bl-bg', !!c);
+    sh.classList.toggle('bl-bg-light', !!c && fazBgIsLight(c));
+    if (c) sh.style.setProperty('--board-bg', c); else sh.style.removeProperty('--board-bg');
+}
+// O Android pinta a barra de status com o <meta name="theme-color">: com o quadro colorido na tela, ela acompanha a cor;
+// fechou a tela, abriu a Ficha ou saiu do quadro, volta a de sempre. (No iPhone a barra é transparente: a cor já aparece.)
+(function () {
+    const sh = document.getElementById('list-sheet'), meta = document.querySelector('meta[name="theme-color"]');
+    if (!sh || !meta || typeof MutationObserver === 'undefined') return;
+    const base = meta.getAttribute('content') || '#f8fafc';
+    const sync = () => {
+        const on = sh.classList.contains('bl-bg') && !sh.classList.contains('fx-open') && !sh.classList.contains('translate-y-full');
+        const c = on ? (fazBoardBgClean(sh.style.getPropertyValue('--board-bg').trim()) || base) : base;
+        if (meta.getAttribute('content') !== c) meta.setAttribute('content', c);
+    };
+    new MutationObserver(sync).observe(sh, { attributes: true, attributeFilter: ['class', 'style'] });
+    sync();
+})();
 // O ←: do quadro pra lista dos quadros; do resto, pro Menu.
 window.listBack = function() {
     if (activeListTab === 'backlog' && blView === 'board') return blShowBoards();
@@ -7816,7 +7859,63 @@ function paintThemePicker() {
         b.classList.toggle('shadow-sm', on);
         b.classList.toggle('border-zinc-900', on);
     });
+    paintBoardBgPicker(); // V40.55.0
 }
+
+// ===== V40.55.0: o fundo dos quadros em Config → Aparência =====
+// Cada opção é um quadrinho (a cor com 2 listas brancas), com o nome embaixo. O estado e o desenho no quadro ficam
+// lá em cima (BOARD_BGS, boardBg, blBgSync).
+function paintBoardBgPicker() {
+    const box = document.getElementById('board-bg-picker');
+    if (!box || !BOARD_BGS) return;
+    box.innerHTML = BOARD_BGS.map(([c, nome]) => {
+        const on = c === (boardBg || '');
+        return `<button type="button" class="bbg-tile${on ? ' on' : ''}" data-bbg="${c}" role="radio" aria-checked="${on}" aria-label="Fundo ${nome}" onclick="selectBoardBg(this)">` +
+            `<span class="bbg-prev"${c ? ` style="background:${c}"` : ''}><i></i><i></i></span><span class="bbg-name">${nome}</span></button>`;
+    }).join('');
+}
+function fazBoardBgName(c) { const x = BOARD_BGS.find(b => b[0] === c); return x ? x[1] : 'Cor própria'; }
+function fazBoardBgSave(c) {
+    boardBg = c;
+    try { if (c) localStorage.setItem('tb_board_bg', c); else localStorage.removeItem('tb_board_bg'); } catch (e) {}
+    listTopSync(); // a tela das Listas aberta num quadro (atrás da Config) já fica com a cor
+    paintBoardBgPicker();
+}
+window.selectBoardBg = function(btn) {
+    const c = fazBoardBgClean(btn && btn.dataset.bbg);
+    if (c === (boardBg || '')) { paintBoardBgPicker(); return; } // tocar no mesmo não conta como mudança
+    fazBoardBgSave(c);
+    fazBoardTouch(); // vai pro PC (e ganha de uma mudança mais antiga feita lá)
+    showToast('Fundo dos quadros: ' + fazBoardBgName(c));
+};
+// A hora da última mudança daqui (tb__board_at), como a da cor do app (fazPrefsStamp): sempre maior que a última conhecida.
+function fazBoardStamp() {
+    try {
+        const cur = Number(localStorage.getItem('tb__board_at')) || 0;
+        localStorage.setItem('tb__board_at', String(Math.max(Date.now(), cur + 1)));
+    } catch (e) {}
+}
+function fazBoardTouch() {
+    fazBoardStamp();
+    if (window.fazSyncNotify) window.fazSyncNotify();
+}
+// Restaurar backup (ou desfazer a restauração) que troca o fundo: isso vira a mudança mais nova (vai pro PC).
+function fazBoardKey() { try { return fazBoardBgClean(localStorage.getItem('tb_board_bg')); } catch (e) { return ''; } }
+function fazBoardStampIfChanged(before) { if (fazBoardKey() !== before) fazBoardStamp(); }
+window.fazBoardBg = function () {
+    let at = 0;
+    try { at = Number(localStorage.getItem('tb__board_at')) || 0; } catch (e) {}
+    return { bg: boardBg || '', at: at };
+};
+window.fazSetBoardBgAt = function (t) { try { localStorage.setItem('tb__board_at', String(t)); } catch (e) {} };
+// O que veio da conta (sync.js). Volta true se mudou.
+window.fazApplyBoardBg = function (c) {
+    if (c !== '' && fazBoardBgClean(c) === '') return false; // estragado: fica como está
+    c = fazBoardBgClean(c);
+    if (c === (boardBg || '')) return false;
+    fazBoardBgSave(c);
+    return true;
+};
 
 // ===== V40.32.0: cor do app e horário do dia também mudam pelo PC =====
 // Vão na conta (o sync.js cuida). Ganha a mudança mais nova: tb__prefs_at (deste aparelho, fora do backup)

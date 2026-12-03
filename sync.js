@@ -936,6 +936,35 @@
         return { apply: null, push: { faz_periods: l, faz_periods_at: t }, at: t };
     }
 
+    // V40.55.0 — FUNDO DOS QUADROS (uma cor pra todos: o Pessoal e os quadros), nos 2 sentidos (celular e PC). Vai na
+    // conta como a cor do app: faz_board_bg ('#rrggbb', ou '' = o fundo padrão) e faz_board_at (quando mudou, em ms),
+    // com a hora dele (mudar a cor do app num aparelho não desfaz o fundo escolhido no outro). Ganha a mudança MAIS NOVA.
+    //   local = { bg, at }   meta = user_metadata da conta   now = Date.now()
+    // Volta { apply: { bg } | null (vem da conta pro aparelho), push: dados pra conta | null, at: hora pra guardar | 0 }.
+    function prefBoard(c) { // '' = padrão; '#rrggbb' (minúscula); o resto (ausente, estragado) = null
+        if (c === '') return '';
+        c = String(c == null ? '' : c).toLowerCase();
+        return /^#[0-9a-f]{6}$/.test(c) ? c : null;
+    }
+    function boardPlan(local, meta, now) {
+        meta = meta || {};
+        var lt = num(local && local.at, 0) || 0, rt = num(meta.faz_board_at, 0) || 0;
+        var l = prefBoard(local && local.bg), r = prefBoard(meta.faz_board_bg);
+        if (l === null) return { apply: null, push: null, at: 0 }; // fundo estragado no aparelho: não mexe em nada
+        if (r === l) { // iguais: só acerta as horas
+            if (!rt) { var t0 = lt || now; return { apply: null, push: { faz_board_bg: l, faz_board_at: t0 }, at: t0 }; } // conta sem a hora: carimba
+            return { apply: null, push: null, at: rt !== lt ? rt : 0 };
+        }
+        if (r === null) { // a conta ainda não tem o fundo (ninguém escolheu com esta versão), ou tem estragado
+            if (!lt && l === '') return { apply: null, push: null, at: 0 }; // aqui também nunca mudou: nada a fazer
+            var t1 = lt > rt ? lt : Math.max(now, rt + 1); // sempre mais nova que a da conta (o daqui conserta a de lá)
+            return { apply: null, push: { faz_board_bg: l, faz_board_at: t1 }, at: t1 };
+        }
+        if (rt > lt) return { apply: { bg: r }, push: null, at: rt }; // mudou depois na conta (no PC ou em outro aparelho): vem pra cá
+        var t = lt > rt ? lt : Math.max(now, rt + 1); // mudou aqui por último: vai pra conta, sempre mais nova
+        return { apply: null, push: { faz_board_bg: l, faz_board_at: t }, at: t };
+    }
+
     // V40.43.0 — "SOLTAR AQUI" PELOS PERÍODOS (celular e PC). Divide um espaço livre [a, b) do dia (minutos, 0–1440)
     // nos períodos da pessoa: [{ a, b, id, name, band }]. Fora de período: id e name '' e band '' (campo neutro).
     // Período que passa da meia-noite (fim antes do início) vale do início até 24:00 e de 00:00 até o fim. Períodos que
@@ -1140,7 +1169,8 @@
         buildLocal: buildLocal, indexRows: indexRows, cleanRow: cleanRow, sameRow: sameRow, merge3: merge3, mergeKind: mergeKind, // sameRow: V40.54.0 (o "ao vivo" reconhece o que o próprio aparelho mandou)
         plan: plan, materialize: materialize, materializeArchived: materializeArchived, baseFrom: baseFrom, aliveCount: aliveCount, MAP: MAP,
         prefsPlan: prefsPlan, prefTheme: prefTheme, prefHours: prefHours, // V40.32.0
-        periodsPlan: periodsPlan, cleanPeriods: cleanPeriods, DEFAULT_PERIODS: DEFAULT_PERIODS, PERIODS_MAX: PERIODS_MAX // V40.41.0
+        periodsPlan: periodsPlan, cleanPeriods: cleanPeriods, DEFAULT_PERIODS: DEFAULT_PERIODS, PERIODS_MAX: PERIODS_MAX, // V40.41.0
+        boardPlan: boardPlan, prefBoard: prefBoard // V40.55.0
     };
 });
 
@@ -1593,8 +1623,14 @@
                 msg = msg ? 'Cor, horário ou períodos mudaram no outro aparelho' : 'Períodos mudaram no outro aparelho';
             }
             if (q.at && typeof window.fazSetPeriodsAt === 'function') window.fazSetPeriodsAt(q.at);
+            // V40.55.0: o fundo dos quadros, com a hora dele (CORE.boardPlan)
+            var b = typeof window.fazBoardBg === 'function' ? CORE.boardPlan(window.fazBoardBg(), meta, Date.now()) : { apply: null, push: null, at: 0 };
+            if (b.apply && typeof window.fazApplyBoardBg === 'function' && window.fazApplyBoardBg(b.apply.bg)) {
+                msg = msg ? 'Fundo dos quadros e outras configurações mudaram no outro aparelho' : 'Fundo dos quadros mudou no outro aparelho 🎨';
+            }
+            if (b.at && typeof window.fazSetBoardBgAt === 'function') window.fazSetBoardBgAt(b.at);
             if (msg) toast(msg);
-            var push = p.push || q.push ? Object.assign({}, p.push || {}, q.push || {}) : null; // uma gravação só na conta
+            var push = p.push || q.push || b.push ? Object.assign({}, p.push || {}, q.push || {}, b.push || {}) : null; // uma gravação só na conta
             if (push) {
                 var res = await sb.auth.updateUser({ data: push });
                 if (res && res.error) throw res.error;

@@ -289,6 +289,44 @@
     .cfg-sec.open .cfg-sec-c { transform: rotate(180deg); }
     .cfg-sec.open .cfg-sec-h { border-bottom-left-radius: 0; border-bottom-right-radius: 0; }
     .cfg-sec-b { padding: 2px 12px 12px; }
+    /* V40.55.0: Aparência (a cor do app e o fundo dos quadros): o nome de cada parte e, no fundo, um quadrinho de cada cor
+       (com 2 listas) e o nome embaixo — os mesmos do celular (style.css). No resumo, o fundo é um quadradinho. */
+    .cfg-lbl { margin: 2px 0 8px; font-size: 11.5px; font-weight: 600; color: #71717a; }
+    .cfg-sec-s .cfg-dot.cfg-sq { border-radius: 3px; }
+    .bbg-grid { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 12px 8px; }
+    .bbg-tile { min-width: 0; display: flex; flex-direction: column; align-items: center; gap: 5px; border-radius: 12px; }
+    .bbg-prev { width: 100%; height: 40px; display: flex; align-items: flex-start; gap: 3px; padding: 6px 6px 0; border-radius: 10px; background: #fff; box-shadow: inset 0 0 0 1px rgba(0, 0, 0, .1); transition: box-shadow .12s; }
+    .bbg-prev i { flex: 1; height: 62%; border-radius: 3px; background: rgba(255, 255, 255, .92); }
+    .bbg-prev i + i { height: 40%; }
+    .bbg-tile[data-cfg-bbg=""] .bbg-prev { background: var(--canvas); }
+    .bbg-tile[data-cfg-bbg=""] .bbg-prev i { background: #fff; box-shadow: 0 0 0 1px #e4e4e7; }
+    .bbg-tile:hover .bbg-prev { box-shadow: inset 0 0 0 1px rgba(0, 0, 0, .1), 0 0 0 2px #e4e4e7; }
+    .bbg-tile.on .bbg-prev { box-shadow: 0 0 0 2px #fff, 0 0 0 4px #18181b; }
+    .bbg-tile:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
+    .bbg-name { max-width: 100%; font-size: 11px; font-weight: 600; color: #71717a; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .bbg-tile.on .bbg-name { font-weight: 700; color: #18181b; }
+    /* V40.55.0: o fundo na aba Quadros (#view-board.bb-on, com --board-bg; boardBgSync). O topo continua branco. As abas
+       dos quadros viram pílulas claras por cima da cor (a aberta, branca); o "Nova lista", o "achou em" e a barra de
+       rolagem do quadro ficam claros. .bb-light = cor clara (letra escura): nenhuma da paleta é, mas pode vir da conta. */
+    #view-board.bb-on { --bb-ink: #fff; --bb-soft: rgba(255, 255, 255, .2); --bb-soft2: rgba(255, 255, 255, .32); --bb-line: rgba(255, 255, 255, .7); background: var(--board-bg); }
+    #view-board.bb-on.bb-light { --bb-ink: #18181b; --bb-soft: rgba(0, 0, 0, .06); --bb-soft2: rgba(0, 0, 0, .12); --bb-line: rgba(0, 0, 0, .3); }
+    #view-board.bb-on .qb-tab-wrap { background: var(--bb-soft); border-color: transparent; }
+    #view-board.bb-on .qb-tab-wrap:hover { background: var(--bb-soft2); }
+    #view-board.bb-on .qb-tab { color: var(--bb-ink); }
+    #view-board.bb-on .qb-tab-wrap.on { background: #fff; box-shadow: 0 1px 2px rgba(0, 0, 0, .12); }
+    #view-board.bb-on .qb-tab-wrap.on .qb-tab { color: #18181b; }
+    #view-board.bb-on .qb-tab-wrap.on .qb-opt { color: #52525b; }
+    #view-board.bb-on .qb-tab-wrap.on .qb-opt:hover { background: #f4f4f5; color: #18181b; }
+    #view-board.bb-on .qb-new { border-color: var(--bb-line); color: var(--bb-ink); }
+    #view-board.bb-on .qb-new:hover { background: var(--bb-soft); color: var(--bb-ink); }
+    #view-board.bb-on #ls-info > span { color: var(--bb-ink) !important; }
+    #view-board.bb-on #btn-new-list { border-color: var(--bb-line); color: var(--bb-ink); }
+    #view-board.bb-on #btn-new-list:hover { border-color: var(--bb-ink); background: var(--bb-soft); }
+    #view-board.bb-on .qb-empty { border-color: transparent; background: #fff; }
+    #view-board.bb-on #board-empty > div { padding: 28px 24px; border-radius: 16px; background: #fff; }
+    #view-board.bb-on .col-drop { background: var(--bb-ink); }
+    #view-board.bb-on #board, #view-board.bb-on #qb-bar { scrollbar-color: var(--bb-line) transparent; }
+    #view-board.bb-on #board::-webkit-scrollbar-thumb, #view-board.bb-on #qb-bar::-webkit-scrollbar-thumb { background: var(--bb-line); }
     .qb-d-ico { width: 38px; height: 38px; flex: none; border-radius: 11px; display: inline-flex; align-items: center; justify-content: center; font-size: 19px; color: var(--focus); background: color-mix(in srgb, var(--focus) 12%, #fff); }
     .col.col-shared { border-style: dashed; border-color: #d4d4d8; }
     #toast { transition: opacity .2s, transform .2s; }
@@ -1239,10 +1277,15 @@
         <div class="px-5 pb-5 overflow-y-auto thin-scroll">
             <!-- V40.49.0: um tópico por vez (pedido dele em 26/11: "retrair... separar por tópicos"); cada um diz como está -->
             <div id="cfg-secs" class="flex flex-col gap-2">
+            <!-- V40.55.0: "Aparência" (era "Cor do app"): a cor do app e o fundo dos quadros, como no celular (Config → Aparência) -->
             <section class="cfg-sec" data-cfg-sec="cor">
-                <button type="button" class="cfg-sec-h" data-cfg-open="cor" aria-expanded="false" aria-controls="cfg-sec-cor"><i class="ph ph-palette cfg-sec-i" aria-hidden="true"></i><span class="cfg-sec-t">Cor do app</span><span class="cfg-sec-s" id="cfg-s-cor"></span><i class="ph-bold ph-caret-down cfg-sec-c" aria-hidden="true"></i></button>
+                <button type="button" class="cfg-sec-h" data-cfg-open="cor" aria-expanded="false" aria-controls="cfg-sec-cor"><i class="ph ph-palette cfg-sec-i" aria-hidden="true"></i><span class="cfg-sec-t">Aparência</span><span class="cfg-sec-s" id="cfg-s-cor"></span><i class="ph-bold ph-caret-down cfg-sec-c" aria-hidden="true"></i></button>
                 <div id="cfg-sec-cor" class="cfg-sec-b hidden">
+                <p class="cfg-lbl">Cor do app</p>
                 <div id="cfg-colors" class="flex flex-wrap gap-2.5" role="radiogroup" aria-label="Cor do app"></div>
+                <p class="cfg-lbl mt-4">Fundo dos quadros</p>
+                <div id="cfg-board-bgs" class="bbg-grid" role="radiogroup" aria-label="Fundo dos quadros"></div>
+                <p class="mt-2.5 text-[12px] text-zinc-500">Uma cor pra todos os quadros (o Pessoal também).</p>
                 </div>
             </section>
             <section class="cfg-sec" data-cfg-sec="horario">
@@ -1349,7 +1392,7 @@
 </div>
 <div id="cal-pop" class="hidden fixed z-[80] w-64 bg-white border border-zinc-200 rounded-xl shadow-xl p-3" role="dialog" aria-label="Escolher o dia"></div>
 <!-- Selo de versão: o mesmo número do app do celular -->
-<div id="pc-version" class="fixed bottom-1 right-2 z-[5] text-[10px] text-zinc-400 font-mono pointer-events-none select-none">v40.54.0</div>
+<div id="pc-version" class="fixed bottom-1 right-2 z-[5] text-[10px] text-zinc-400 font-mono pointer-events-none select-none">v40.55.0</div>
 <!-- V40.25.0: aviso com Desfazer (embaixo à esquerda) depois de apagar, arquivar, mudar de lista ou mexer em várias coisas.
      z 45: fica atrás das janelas (z 50+). Some sozinho. -->
 <div id="undo-pill" class="hidden fixed bottom-5 left-5 z-[45] items-center gap-1.5 bg-zinc-900 text-white text-[13px] font-medium pl-4 pr-1.5 py-1.5 rounded-xl shadow-lg max-w-[min(520px,calc(100vw-40px))]" role="status" aria-live="polite">
@@ -1401,7 +1444,8 @@
         channel: null, live: 'connecting', lastLoad: 0, loading: false,
         dragId: null, colDrag: null, pendingRender: false, composer: null, editing: null, placing: null, agH0: 7,
         theme: '#4f46e5', prefsAt: 0, prefsSeen: false, prefsCheckedAt: 0, // V40.32.0: cor do app e quando a cor/horário mudaram por último
-        periods: null, periodsAt: 0, periodsSeen: false // V40.41.0: períodos (Manhã, Tarde...) e quando mudaram por último
+        periods: null, periodsAt: 0, periodsSeen: false, // V40.41.0: períodos (Manhã, Tarde...) e quando mudaram por último
+        boardBg: '', boardAt: 0, boardSeen: false // V40.55.0: fundo dos quadros ('' = o padrão) e quando mudou por último
     };
 
     // ---------- utilitários ----------
@@ -3041,6 +3085,7 @@
         if (S.tab !== 'agenda' && AGS.open) agsClose(false); // V40.35.0
         try { localStorage.setItem('faz_pc_tab', S.tab); } catch (e) {}
         $('board').classList.toggle('hidden', S.tab !== 'listas');
+        boardBgSync(); // V40.55.0: o fundo colorido só na aba Quadros
         lsBar(S.tab === 'listas'); // V40.39.0 (o render das Listas esconde de novo se não tiver lista)
         qbRender(); // V40.48.0
         ['assistente', 'agenda', 'rotinas', 'notas', 'financas', 'metas'].forEach(function (t) {
@@ -5877,7 +5922,8 @@
         if ($('modal-cfg').classList.contains('hidden')) return;
         var c = THEME_COLORS.filter(function (x) { return x[0] === S.theme; })[0], n = perList().length;
         var A = window.FazAvisos, st = A && A.estado ? A.estado() : null;
-        $('cfg-s-cor').innerHTML = '<span class="cfg-dot" style="background:' + esc(S.theme) + '"></span>' + esc(c ? c[1] : 'Cor própria');
+        $('cfg-s-cor').innerHTML = '<span class="cfg-dot" style="background:' + esc(S.theme) + '"></span>' + esc(c ? c[1] : 'Cor própria') +
+            (S.boardBg ? ' · <span class="cfg-dot cfg-sq" style="background:' + esc(S.boardBg) + '"></span>fundo ' + esc(bbgName(S.boardBg)) : ''); // V40.55.0
         $('cfg-s-horario').textContent = hoursText(S.hours);
         $('cfg-s-periodos').textContent = n ? (n === 1 ? '1 período' : n + ' períodos') : 'Nenhum';
         $('cfg-s-avisos').textContent = !st || st.suporte !== 'ok' ? 'Sem avisos neste navegador' : st.on ? 'Ligados · ' + (st.minutos ? st.minutos + ' min antes' : 'na hora') : 'Desligados';
@@ -5895,6 +5941,11 @@
         $('cfg-colors').innerHTML = THEME_COLORS.map(function (c) {
             var on = S.theme === c[0];
             return '<button type="button" class="tg-dot' + (on ? ' on' : '') + '" style="background:' + c[0] + '" data-cfg-color="' + c[0] + '" role="radio" aria-checked="' + (on ? 'true' : 'false') + '" aria-label="' + c[1] + '" title="' + c[1] + '"></button>';
+        }).join('');
+        $('cfg-board-bgs').innerHTML = BOARD_BGS.map(function (c) { // V40.55.0: um quadrinho de cada cor (com 2 listas) e o nome
+            var on = S.boardBg === c[0];
+            return '<button type="button" class="bbg-tile' + (on ? ' on' : '') + '" data-cfg-bbg="' + c[0] + '" role="radio" aria-checked="' + (on ? 'true' : 'false') + '" aria-label="Fundo ' + c[1] + '" title="Fundo ' + c[1] + '">' +
+                '<span class="bbg-prev"' + (c[0] ? ' style="background:' + c[0] + '"' : '') + '><i></i><i></i></span><span class="bbg-name">' + c[1] + '</span></button>';
         }).join('');
         var a = $('cfg-h0'), b = $('cfg-h1');
         if (!a.options.length) {
@@ -5963,7 +6014,65 @@
             if (!u || u.id !== uid || S.uid !== uid) return;
             if (applyTheme(u, true)) scheduleRender();
             applyPeriods(u, true); // V40.41.0
+            applyBoardBg(u, true); // V40.55.0
         }).catch(function () {});
+    }
+
+    // ---------- V40.55.0: fundo dos quadros (Configurações → Aparência) ----------
+    // O mesmo do celular (Config → Aparência): uma cor pra todos os quadros (o Pessoal também), só na aba Quadros. O topo
+    // continua branco; as abas dos quadros, a busca e as listas ficam por cima da cor. Vai na conta com a hora dele:
+    // faz_board_bg ('#rrggbb' ou '' = o padrão) e faz_board_at (as regras: FazSyncCore.boardPlan, do sync.js).
+    var BOARD_BGS = [['', 'Padrão'], ['#0079bf', 'Azul'], ['#0e7490', 'Oceano'], ['#1f845a', 'Verde'], ['#b9580f', 'Laranja'],
+        ['#c9372c', 'Vermelho'], ['#89609e', 'Roxo'], ['#b83280', 'Rosa'], ['#5f6b7a', 'Cinza'], ['#2b3440', 'Grafite']]; // a mesma do celular (app.js)
+    function bbgName(c) { var x = BOARD_BGS.filter(function (b) { return b[0] === c; })[0]; return x ? x[1] : 'cor própria'; }
+    function bbgLight(hex) { // cor clara (a letra branca não chega a 3:1): letra escura por cima. Nenhuma da paleta é.
+        var ch = [1, 3, 5].map(function (i) { var v = parseInt(hex.slice(i, i + 2), 16) / 255; return v <= 0.03928 ? v / 12.92 : Math.pow((v + 0.055) / 1.055, 2.4); });
+        return 1.05 / (0.2126 * ch[0] + 0.7152 * ch[1] + 0.0722 * ch[2] + 0.05) < 3;
+    }
+    function setBoardBg(c) {
+        c = String(c == null ? '' : c).toLowerCase();
+        if (c && !/^#[0-9a-f]{6}$/.test(c)) return; // vai no CSS: só #rrggbb
+        S.boardBg = c;
+        boardBgSync();
+    }
+    function boardBgSync() {
+        var v = $('view-board'), on = !!S.boardBg && S.tab === 'listas';
+        if (!v) return;
+        v.classList.toggle('bb-on', on);
+        v.classList.toggle('bb-light', on && bbgLight(S.boardBg));
+        if (on) v.style.setProperty('--board-bg', S.boardBg); else v.style.removeProperty('--board-bg');
+    }
+    // Da conta (sessão, getUser, USER_UPDATED). As mesmas regras da cor (applyTheme): o que é mais velho que a última
+    // mudança feita aqui não volta a tela pra trás. Conta sem o fundo: fica como está.
+    function applyBoardBg(user, fresh) {
+        var m = (user && user.user_metadata) || {};
+        var at = Number(m.faz_board_at) || 0;
+        if (at < S.boardAt || (!fresh && S.boardSeen && at <= S.boardAt)) return false;
+        S.boardAt = at;
+        if (fresh) S.boardSeen = true;
+        var c = m.faz_board_bg === '' ? '' : String(m.faz_board_bg == null ? '' : m.faz_board_bg).toLowerCase();
+        if (m.faz_board_bg == null || (c && !/^#[0-9a-f]{6}$/.test(c)) || c === S.boardBg) return false;
+        setBoardBg(c);
+        renderCfg(false);
+        return true;
+    }
+    // Aplica na hora e grava na conta. Sem internet: volta como estava e avisa.
+    async function saveBoardBg(c) {
+        if (!S.uid) return;
+        var prev = { bg: S.boardBg, at: S.boardAt };
+        var at = Math.max(Date.now(), S.boardAt + 1); // sempre mais nova que a última que este PC viu (relógios diferentes)
+        S.boardAt = at;
+        S.boardSeen = true;
+        setBoardBg(c);
+        renderCfg(false);
+        try {
+            var res = await S.sb.auth.updateUser({ data: { faz_board_bg: S.boardBg, faz_board_at: at } });
+            if (res && res.error) throw res.error;
+            if (S.boardAt === at) toast('Fundo dos quadros: ' + bbgName(S.boardBg) + '. No celular muda na próxima sincronização.', 3600);
+        } catch (e) {
+            if (S.boardAt === at) { S.boardAt = prev.at; setBoardBg(prev.bg); renderCfg(false); } // nada mais novo por cima: volta como estava
+            fail(e);
+        }
     }
 
     // ---------- V40.42.0: Avisos dos compromissos (neste computador) ----------
@@ -6232,6 +6341,7 @@
         var out = {};
         Object.keys(d).forEach(function (k) { out[k] = JSON.stringify(d[k]); });
         out.tb_theme_color = S.theme;
+        if (S.boardBg) out.tb_board_bg = S.boardBg; // V40.55.0 (no celular, sem a chave = o fundo padrão)
         out.tb_start_hour = String(S.hours[0]);
         out.tb_end_hour = String(S.hours[1]);
         return { data: out, summary: { tarefas: d.tb_backlog_db.length, blocos: d.tb_master_db.length, rotinas: d.tb_routines_db.length, notas: d.tb_notes_db.length, despesas: d.tb_financial_db.length, tags: d.tb_tags_db.length, metas: d.tb_goals_db.length } };
@@ -7796,6 +7906,10 @@
             var b = e.target.closest('[data-cfg-color]');
             if (b && b.dataset.cfgColor !== S.theme) savePrefs(b.dataset.cfgColor, S.hours, 'theme');
         });
+        $('cfg-board-bgs').addEventListener('click', function (e) { // V40.55.0
+            var b = e.target.closest('[data-cfg-bbg]');
+            if (b && b.dataset.cfgBbg !== S.boardBg) saveBoardBg(b.dataset.cfgBbg);
+        });
         $('cfg-h0').addEventListener('change', cfgHoursChanged);
         $('cfg-h1').addEventListener('change', cfgHoursChanged);
         // V40.42.0: avisos dos compromissos (o Ligar chama o avisos.js direto do clique)
@@ -7936,9 +8050,10 @@
     var currentUid;
     function onSession(session, event) {
         var uid = session ? session.user.id : null;
-        if (uid !== currentUid) { S.prefsAt = 0; S.prefsSeen = false; S.prefsCheckedAt = 0; S.periods = perDefaults(); S.periodsAt = 0; S.periodsSeen = false; } // V40.32.0: outra conta (V40.41.0: e os períodos)
+        if (uid !== currentUid) { S.prefsAt = 0; S.prefsSeen = false; S.prefsCheckedAt = 0; S.periods = perDefaults(); S.periodsAt = 0; S.periodsSeen = false; S.boardAt = 0; S.boardSeen = false; setBoardBg(''); } // V40.32.0: outra conta (V40.41.0: e os períodos; V40.55.0: e o fundo dos quadros)
         if (session && applyTheme(session.user, event === 'USER_UPDATED' || event === 'TOKEN_REFRESHED') && uid === currentUid) scheduleRender(); // V40.32.0: o horário do dia mudou
         if (session) applyPeriods(session.user, event === 'USER_UPDATED' || event === 'TOKEN_REFRESHED'); // V40.41.0
+        if (session) applyBoardBg(session.user, event === 'USER_UPDATED' || event === 'TOKEN_REFRESHED'); // V40.55.0
         if (S.recovery && session) { show('view-recovery'); $('recovery-pass').focus(); return; }
         if (uid === currentUid) return;
         currentUid = uid;

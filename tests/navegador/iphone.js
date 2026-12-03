@@ -11,6 +11,8 @@
 // só de iOS. Foto dele de 22/11: os botões "54 itens" e "+" ficavam pela metade atrás da barra.
 // V40.43.0: a agenda com a tarefa na mão (o espaço livre dividido pelos Períodos), com vagos ocultos e com 3 dias.
 // V40.44.0: a tarefa na mão num dia cheio (o "↓" de cada emenda).
+// V40.55.0: o fundo dos quadros (Config → Aparência, e o quadro azul: Pessoal, 2 listas, um quadro, vazio; a Ficha e a
+// lista dos quadros com o fundo de sempre).
 // Uso: CHROME=/usr/bin/google-chrome FOTOS=<pasta> TZ='America/Sao_Paulo' node tests/navegador/iphone.js
 const { abrir, celular } = require('./apoio');
 
@@ -198,6 +200,11 @@ const IPHONES = [
     // V40.53.1: Arquivar e Excluir (sem toque: pointer-events none, a conferência geral não olha) no lugar do topo das Listas,
     // abaixo da barra de status e, no iPhone, da faixa que o iOS 26 embaça (38 px), inteiros na largura da tela
     const ZONAS_EM_CIMA = "(() => { const z = document.getElementById('bl-drop-zones').getBoundingClientRect(), t = document.getElementById('list-topbar').getBoundingClientRect(), s = document.getElementById('__ios_status'); const sb = s && getComputedStyle(s).display !== 'none' ? s.getBoundingClientRect().bottom : 0; if (sb && z.top < sb + 38 - 0.5) return 'Arquivar e Excluir na faixa que o iOS 26 embaça'; if (Math.abs(z.top - t.top) > 1.5 || z.height < 40 || z.height > 48) return 'Arquivar e Excluir fora do topo das Listas'; if (z.left < 0 || z.right > innerWidth + 0.5) return 'Arquivar e Excluir cortados'; return ''; })()";
+    // V40.55.0: o fundo dos quadros. Dentro de um quadro: a tela da cor, o nome do quadro e o ← com a letra branca, as listas
+    // claras por cima. Na Ficha e na lista dos quadros, o fundo de sempre.
+    const FUNDO = (cor) => "(() => { const sh = getComputedStyle(document.getElementById('list-sheet')), t = getComputedStyle(document.getElementById('list-title')), b = getComputedStyle(document.getElementById('list-menu-btn')), c = document.querySelector('#backlog-columns-wrapper .bl-col'); if (sh.backgroundColor !== '" + cor + "') return 'o fundo do quadro não ficou " + cor + " (' + sh.backgroundColor + ')'; if (t.color !== 'rgb(255, 255, 255)' || b.color !== 'rgb(255, 255, 255)') return 'o nome do quadro e o ← não ficaram com a letra branca (' + t.color + ', ' + b.color + ')'; if (c && getComputedStyle(c).backgroundColor !== 'rgb(241, 241, 244)') return 'as listas não ficaram claras por cima da cor'; return ''; })()";
+    const BRANCO = (cor) => "(() => { const sh = getComputedStyle(document.getElementById('list-sheet')), t = getComputedStyle(document.getElementById('list-title')); return sh.backgroundColor === '" + cor + "' && t.color !== 'rgb(255, 255, 255)' ? '' : 'aqui o fundo devia ser o de sempre (' + sh.backgroundColor + ', letra ' + t.color + ')'; })()";
+    const VAZIO_COR = "(() => { const e = document.querySelector('#backlog-columns-wrapper .qb-empty'), sh = getComputedStyle(document.getElementById('list-sheet')); if (!e) return 'sem o aviso do quadro vazio'; if (sh.backgroundColor !== 'rgb(0, 121, 191)') return 'o quadro vazio não ficou azul (' + sh.backgroundColor + ')'; return getComputedStyle(e).backgroundColor === 'rgb(255, 255, 255)' ? '' : 'o aviso do quadro vazio não ficou num cartão branco'; })()";
     const TELAS = [
         ['Agenda', "closeAllSheets(); activeDateObj = new Date(2026, 10, 16); renderTimeline(); document.getElementById('timeline-scroll').scrollTop = 0;", null], // V40.38.0: do começo do dia (os blocos rolados ficam por baixo do cabeçalho, de propósito)
         ['Agenda (cabeçalho recolhido)', 'toggleHeader();', null, { depois: 'toggleHeader();' }],
@@ -288,6 +295,15 @@ const IPHONES = [
         ['Quadros: aba de um quadro', QD_FAKE + QD_COL + "closeAllSheets(); openListSheet(); blSetBoard('" + QD.id + "');", '#list-sheet', { espera: 600, depois: QD_UNDO + "blSetBoard(''); closeAllSheets();" }],
         ['Quadros: quadro vazio', QD_FAKE + "closeAllSheets(); openListSheet(); blSetBoard('" + QD2.id + "');", '#list-sheet', { depois: "blSetBoard(''); if (window.__qdReal) window.fazQuadros = window.__qdReal; closeAllSheets();" }],
         ['Janelinha: trazer uma lista', QD_FAKE + "closeAllSheets(); openListSheet(); blSetBoard('" + QD2.id + "'); blBringList();", '#share-list-modal', { depois: "closeShareList(); blSetBoard(''); if (window.__qdReal) window.fazQuadros = window.__qdReal; closeAllSheets();" }],
+        // V40.55.0: o fundo dos quadros (Config → Aparência): a mesma cor no Pessoal, num quadro e no quadro vazio; a Ficha e a
+        // lista dos quadros continuam com o fundo de sempre
+        ['Config: Aparência, fundo Azul', "closeAllSheets(); openConfigSheet(); openConfigAppearance(); fazBoardBgSave('#0079bf'); document.getElementById('config-appearance-view').scrollTop = 9999;", '#config-sheet', { confere: "(() => { const on = document.querySelector('#board-bg-picker .bbg-tile.on'), t = [...document.querySelectorAll('#board-bg-picker .bbg-tile')]; if (!on || on.dataset.bbg !== '#0079bf') return 'o Azul não ficou marcado'; if (t.some((b) => { const n = b.querySelector('.bbg-name'); return n.scrollWidth > n.clientWidth + 1; })) return 'nome cortado'; const r0 = t[0].getBoundingClientRect(), r4 = t[4].getBoundingClientRect(), r5 = t[5].getBoundingClientRect(); return Math.abs(r0.top - r4.top) < 1 && r5.top > r0.bottom ? '' : 'não ficou em 2 linhas de 5'; })()" }],
+        ['Quadros: fundo azul (Pessoal)', "closeAllSheets(); openListSheet(); blSetBoard('');", '#list-sheet', { confere: FUNDO('rgb(0, 121, 191)') }],
+        ['Quadros: fundo azul, 2 listas', 'setBacklogZoom(2);', '#list-sheet', { confere: FUNDO('rgb(0, 121, 191)'), depois: 'setBacklogZoom(1);' }],
+        ['Quadros: fundo azul, um quadro', QD_FAKE + QD_COL + "closeAllSheets(); openListSheet(); blSetBoard('" + QD.id + "');", '#list-sheet', { espera: 600, confere: FUNDO('rgb(0, 121, 191)'), depois: QD_UNDO + "blSetBoard(''); closeAllSheets();" }],
+        ['Quadros: fundo azul, quadro vazio', QD_FAKE + "closeAllSheets(); openListSheet(); blSetBoard('" + QD2.id + "');", '#list-sheet', { confere: VAZIO_COR, depois: "blSetBoard(''); if (window.__qdReal) window.fazQuadros = window.__qdReal; closeAllSheets();" }],
+        ['Quadros: fundo azul, a Ficha', "closeAllSheets(); openListSheet(); blSetBoard(''); openBacklogForm();", '#list-sheet', { confere: BRANCO('rgb(248, 250, 252)') }],
+        ['Quadros: fundo azul, a lista dos quadros', 'closeBacklogForm(true); blShowBoards();', '#list-sheet', { confere: BRANCO('rgb(255, 255, 255)'), depois: "fazBoardBgSave(''); closeAllSheets();" }],
         ['Janelinha: categoria das metas', "closeAllSheets(); openListSheet(); switchListTab('goals'); openGoalListMenu('gl_pessoal');", '#goal-list-menu-modal', { depois: "hideModal('goal-list-menu-modal'); closeAllSheets();" }], // V40.37.0: Pôr na agenda
         ['Tarefa na mão', `closeAllSheets(); scheduleBacklogItem(backlogDb[0].id);`, '#floating-task', { depois: 'cancelPendingTask();' }],
         // V40.43.0: com a tarefa na mão, o espaço livre dividido pelos Períodos (as partes são tocáveis: nada por cima delas)

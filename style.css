@@ -910,6 +910,30 @@ button.fx-row:active { background: #f7f7f9; }
 .lt-new { height: 36px; flex: none; align-items: center; gap: 5px; padding: 0 14px 0 11px; border-radius: 9999px; background: rgba(var(--theme-rgb, 79, 70, 229), .1); color: var(--theme-color, #4f46e5); font-size: 14px; font-weight: 800; transition: transform .12s; }
 .lt-new:active { transform: scale(.96); }
 
+/* V40.55.0: FUNDO DOS QUADROS (Config → Aparência; o mesmo no PC). #list-sheet.bl-bg com --board-bg, só dentro de um
+   quadro (listTopSync, app.js); com a Ficha aberta (.fx-open) fica o branco de sempre. As listas continuam cinza-claro
+   por cima da cor; o topo (o ←, o nome e o ⋯) fica branco. .bl-bg-light = cor clara (letra escura): nenhuma da
+   paleta é, mas pode vir de fora pela conta. */
+#list-sheet.bl-bg:not(.fx-open) { --bb-ink: #fff; --bb-soft: rgba(255, 255, 255, .2); --bb-soft2: rgba(255, 255, 255, .32); --bb-line: rgba(255, 255, 255, .75); background-color: var(--board-bg); border-top-color: transparent; }
+#list-sheet.bl-bg.bl-bg-light:not(.fx-open) { --bb-ink: #18181b; --bb-soft: rgba(0, 0, 0, .07); --bb-soft2: rgba(0, 0, 0, .13); --bb-line: rgba(0, 0, 0, .3); }
+#list-sheet.bl-bg:not(.fx-open) #view-backlog { background: transparent; }
+#list-sheet.bl-bg:not(.fx-open) .lt-title { color: var(--bb-ink); }
+#list-sheet.bl-bg:not(.fx-open) .lt-back, #list-sheet.bl-bg:not(.fx-open) .lt-more { background: var(--bb-soft); color: var(--bb-ink); }
+#list-sheet.bl-bg:not(.fx-open) .lt-back:active, #list-sheet.bl-bg:not(.fx-open) .lt-more:active { background: var(--bb-soft2); }
+#list-sheet.bl-bg:not(.fx-open) .zoom-col-slot { border-color: var(--bb-line); background: var(--bb-soft); }
+#list-sheet.bl-bg:not(.fx-open) .qb-empty { width: calc(100% - 12px); border-radius: 16px; background: #fff; }
+/* a escolha em Config → Aparência: um quadrinho de cada cor (com 2 listas) e o nome embaixo */
+.bbg-grid { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 12px 8px; }
+.bbg-tile { min-width: 0; display: flex; flex-direction: column; align-items: center; gap: 5px; border-radius: 12px; -webkit-tap-highlight-color: transparent; }
+.bbg-prev { width: 100%; height: 40px; display: flex; align-items: flex-start; gap: 3px; padding: 6px 6px 0; border-radius: 10px; background: #fff; box-shadow: inset 0 0 0 1px rgba(0, 0, 0, .1); transition: transform .12s, box-shadow .12s; }
+.bbg-prev i { flex: 1; height: 62%; border-radius: 3px; background: rgba(255, 255, 255, .92); }
+.bbg-prev i + i { height: 40%; }
+.bbg-tile[data-bbg=""] .bbg-prev i { background: #e4e4e7; }
+.bbg-tile:active .bbg-prev { transform: scale(.95); }
+.bbg-tile.on .bbg-prev { box-shadow: 0 0 0 2px #fff, 0 0 0 4px #18181b; }
+.bbg-name { max-width: 100%; font-size: 11px; font-weight: 600; color: #71717a; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.bbg-tile.on .bbg-name { font-weight: 800; color: #18181b; }
+
 /* a lista dos quadros */
 .qbl { display: flex; flex-direction: column; gap: 10px; padding: 4px 14px 18px; }
 .qbl-row { width: 100%; display: flex; align-items: center; gap: 13px; padding: 12px; border-radius: 16px; background: #fff; border: 1px solid #ececef; text-align: left; box-shadow: 0 1px 2px rgba(0, 0, 0, .04); transition: transform .12s, background-color .12s; }

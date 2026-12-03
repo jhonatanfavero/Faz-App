@@ -17,6 +17,7 @@
 // V40.42.0: Avisos dos compromissos em Configurações (cabe na janela; não registra o service worker só de abrir).
 // V40.43.0: "Colocar às"/"Soltar às" pelos Períodos (Semana com a tarefa na mão, arrastando, e a faixa do Dia compactado).
 // V40.44.0: blocos de baixo abrem espaço (esticar empurrando no Dia; "Encaixar às" na Semana e o "↓" no Dia).
+// V40.55.0: fundo dos quadros (Configurações → Aparência; a aba Quadros com a cor, o topo branco, a Agenda sem).
 // O jsdom não mede tela nem rola; aqui é um Chrome de verdade, com a "nuvem" de mentira do apoio.js.
 // Opcional: precisa do Playwright. Uso: node tests/navegador/tela_pc.js   (CHROME=… e FOTOS=… como nos outros)
 const fs = require('fs');
@@ -822,6 +823,46 @@ const hhmm = (m) => String(Math.floor(m / 60)).padStart(2, '0') + ':' + String(m
   ok(m3.faz_theme === '#10b981' && JSON.stringify(m3.faz_hours) === '[7,24]', 'voltou pro verde, 07:00 às 24:00');
   await p.keyboard.press('Escape'); await p.waitForTimeout(200);
   ok(await p.evaluate(() => document.getElementById('modal-cfg').classList.contains('hidden')), 'Esc fecha');
+  }
+
+  { // V40.55.0 (bloco próprio)
+  console.log('\nV40.55.0) Fundo dos quadros (Configurações → Aparência):');
+  await p.locator('#tab-listas').click(); await p.waitForTimeout(250);
+  await p.locator('#btn-cfg').click(); await p.waitForTimeout(250);
+  await p.locator('[data-cfg-open="cor"]').click(); await p.waitForTimeout(150);
+  const ap = await p.evaluate(() => {
+    const m = document.querySelector('#modal-cfg > div').getBoundingClientRect(), t = [...document.querySelectorAll('#cfg-board-bgs .bbg-tile')];
+    const r0 = t[0].getBoundingClientRect(), r4 = t[4].getBoundingClientRect(), r5 = t[5].getBoundingClientRect();
+    return { titulo: document.querySelector('[data-cfg-sec="cor"] .cfg-sec-t').textContent, dentro: m.top >= 0 && m.bottom <= innerHeight, n: t.length, linhas: Math.abs(r0.top - r4.top) < 1 && r5.top > r0.bottom, w: Math.round(r0.width), h: Math.round(t[0].querySelector('.bbg-prev').getBoundingClientRect().height), nomes: t.every((b) => { const n = b.querySelector('.bbg-name'); return n.scrollWidth <= n.clientWidth + 1; }) };
+  });
+  ok(ap.titulo === 'Aparência' && ap.dentro && ap.n === 10 && ap.linhas && ap.nomes, `Aparência: o fundo em 2 linhas de 5 quadrinhos (${ap.w}×${ap.h} px), os nomes inteiros, tudo dentro da janela`);
+  await foto(p, 'pc-aparencia-fundo.png');
+  await p.locator('#cfg-board-bgs [data-cfg-bbg="#0079bf"]').click(); await p.waitForTimeout(400);
+  const mf = await p.evaluate(() => window.__nuvem.users.get('pessoa@teste.com').meta);
+  ok(mf.faz_board_bg === '#0079bf' && mf.faz_board_at > 0 && /fundo Azul$/.test(await p.evaluate(() => document.getElementById('cfg-s-cor').textContent)), 'clicou no Azul: gravou na conta e o tópico diz "fundo Azul"');
+  await foto(p, 'pc-aparencia-fundo-azul.png');
+  await p.keyboard.press('Escape'); await p.waitForTimeout(250);
+  const fundo = () => p.evaluate(() => {
+    const v = document.getElementById('view-board'), hd = v.querySelector('header');
+    const on = document.querySelector('#qb-bar .qb-tab-wrap.on'), nova = document.getElementById('btn-new-list'), col = document.querySelector('#columns section.col'), qn = document.querySelector('#qb-bar .qb-new');
+    return { bg: getComputedStyle(v).backgroundColor, topo: getComputedStyle(hd).backgroundColor, abaOn: on && getComputedStyle(on).backgroundColor, abaOnTxt: on && getComputedStyle(on.querySelector('.qb-tab')).color, novoQuadro: qn && getComputedStyle(qn).color, novaTxt: nova && getComputedStyle(nova).color, col: col && getComputedStyle(col).backgroundColor };
+  });
+  let fv = await fundo();
+  ok(fv.bg === 'rgb(0, 121, 191)' && fv.topo === 'rgb(255, 255, 255)' && fv.col === 'rgb(250, 250, 250)', `a aba Quadros fica azul (${fv.bg}); o topo continua branco e as listas claras`);
+  ok(fv.abaOn === 'rgb(255, 255, 255)' && fv.abaOnTxt === 'rgb(24, 24, 27)' && fv.novoQuadro === 'rgb(255, 255, 255)' && fv.novaTxt === 'rgb(255, 255, 255)', 'a aba do quadro aberto fica branca (letra escura); o "Novo quadro" e o "Nova lista" com letra branca');
+  await foto(p, 'pc-quadros-fundo-azul.png');
+  await p.locator('#tab-agenda').click(); await p.waitForTimeout(300);
+  fv = await fundo();
+  ok(fv.bg === 'rgba(0, 0, 0, 0)', 'na Agenda: sem o fundo (' + fv.bg + ')');
+  await p.locator('#tab-listas').click(); await p.waitForTimeout(300);
+  ok((await fundo()).bg === 'rgb(0, 121, 191)', 'de volta nos Quadros: azul');
+  await p.locator('#btn-cfg').click(); await p.waitForTimeout(250);
+  await p.locator('[data-cfg-open="cor"]').click(); await p.waitForTimeout(150);
+  await p.locator('#cfg-board-bgs [data-cfg-bbg=""]').click(); await p.waitForTimeout(400);
+  await p.keyboard.press('Escape'); await p.waitForTimeout(250);
+  const mp = await p.evaluate(() => window.__nuvem.users.get('pessoa@teste.com').meta);
+  fv = await fundo();
+  ok(mp.faz_board_bg === '' && fv.bg === 'rgba(0, 0, 0, 0)' && fv.abaOn !== 'rgb(255, 255, 255)', 'Padrão: a aba Quadros volta pro cinza de sempre (e a aba aberta, pra cor do app)');
   }
 
   { // V40.33.0 (bloco próprio)

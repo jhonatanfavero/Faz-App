@@ -239,14 +239,14 @@ server.storedSession = { access_token: 'tok', user: { id: UID, email: 'pessoa@te
   click($('ag-hide-done'));
   ok(doneIds.length > 0 && shown().length === allIds.length - doneIds.length && !shown().some((id) => doneIds.includes(id)), `"Ocultar concluídos" esconde os ${doneIds.length} concluídos da semana`);
   ok($('ag-hide-done').getAttribute('aria-pressed') === 'true' && /Mostrar concluídos/.test($('ag-hide-done').textContent) && w.localStorage.getItem('faz_pc_ag_hidedone') === '1', 'o botão vira "Mostrar concluídos" e fica lembrado');
-  // visão Dia: escondido vira contorno apagado
+  // visão Dia: o concluído escondido some de vez (V40.56.0; era um contorno apagado)
   const dayWithDone = weekBlocks().find((b) => b.completed).date;
   S_view: {
     click(d.querySelector('.ag-view[data-view="day"]'));
     while (!$('ag-label').textContent.includes(String(+dayWithDone.slice(8)) + ' de ')) { click($('ag-next')); }
     const dayDone = weekBlocks().filter((b) => b.date === dayWithDone && b.completed).length;
-    ok(d.querySelectorAll('#ag-timeline .ag-hidden').length === dayDone && d.querySelectorAll('#ag-timeline [data-block]').length === weekBlocks().filter((b) => b.date === dayWithDone && !b.completed).length,
-      'na visão Dia o concluído vira um contorno apagado no lugar dele (o horário continua ocupado)');
+    ok(dayDone > 0 && d.querySelectorAll('#ag-timeline .ag-hidden').length === 0 && d.querySelectorAll('#ag-timeline [data-block]').length === weekBlocks().filter((b) => b.date === dayWithDone && !b.completed).length,
+      'na visão Dia o concluído some de vez (V40.56.0, igual ao celular; era um contorno apagado)');
     click($('ag-hide-done'));
     ok(d.querySelectorAll('#ag-timeline .ag-hidden').length === 0 && !$('ag-hide-done').classList.contains('ag-filter-on'), '"Mostrar concluídos" traz tudo de volta');
     click(d.querySelector('.ag-view[data-view="week"]')); click($('ag-today'));

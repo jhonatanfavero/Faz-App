@@ -98,7 +98,8 @@ const DS = '2026-12-08', DS2 = '2026-12-09';
   $('ag-done-btn').click();
   await sleep(10);
   ok(!$('ag-more-modal').classList.contains('hidden') && $('ag-done-btn').getAttribute('aria-checked') === 'true', 'no ⋯, a chave "Ocultar concluídos" liga (o ⋯ continua aberto)');
-  ok(L('tb__ocultar_concluidos') === '1' && JSON.stringify(hidden()) === JSON.stringify(['fD']) && !shown().includes('fD'), 'o concluído vira contorno; o resto aparece');
+  ok(L('tb__ocultar_concluidos') === '1' && !hidden().length && !shown().includes('fD') && JSON.stringify(shown()) === JSON.stringify(['fA', 'fB', 'fC', 'fE', 'fF']), 'o concluído some de vez, sem o contorno (V40.56.0, pedido dele: era um contorno com o olhinho); o resto aparece');
+  ok(!empties().some((e) => e >= 600 && e < 660), 'o horário do concluído escondido não vira Tempo Livre (continua ocupado)');
   ev('closeAgMore()');
   ok(more() && !btn().classList.contains('agf-on') && val() === 'Todas', 'o ⋯ fica aceso (a linha da tag continua "Todas")');
   ok(prog().endsWith('· 1 escondido'), 'no singular: "' + prog() + '"');
@@ -106,7 +107,7 @@ const DS = '2026-12-08', DS2 = '2026-12-09';
   // ======================================================================================================
   console.log('\nE) Tag + concluídos:');
   btn().click(); pick(t1.name); await sleep(10);
-  ok(JSON.stringify(shown()) === JSON.stringify(['fA']) && JSON.stringify(hidden()) === JSON.stringify(['fB', 'fC', 'fD', 'fE', 'fF']), 'Tag 1 sem os concluídos: só o A');
+  ok(JSON.stringify(shown()) === JSON.stringify(['fA']) && JSON.stringify(hidden()) === JSON.stringify(['fB', 'fC', 'fE', 'fF']), 'Tag 1 sem os concluídos: só o A; os das outras tags viram contorno e o concluído (D) some (V40.56.0)');
   ok(btn().querySelector('.agf-dot') && val() === t1.name && $('ag-done-btn').getAttribute('aria-checked') === 'true' && more(), 'a linha mostra a bolinha e o nome; a chave dos concluídos continua ligada');
 
   // ======================================================================================================
@@ -126,7 +127,7 @@ const DS = '2026-12-08', DS2 = '2026-12-09';
   const minis = () => [...d.querySelectorAll('#blocks-container .tl-mini[data-mini-id^="f"]')].map((e) => e.dataset.miniId).sort();
   const minisH = () => [...d.querySelectorAll('#blocks-container .tl-col .tl-hidden.mini')].map((e) => e.dataset.hiddenId).sort();
   ok(JSON.stringify(minis()) === JSON.stringify(['fB', 'fF', 'fH']), 'em cada coluna, só os da Tag 2 (sem os concluídos): ' + minis().join(', '));
-  ok(JSON.stringify(minisH()) === JSON.stringify(['fA', 'fC', 'fD', 'fE', 'fG']), 'os outros viram contorno pequeno na coluna deles: ' + minisH().join(', '));
+  ok(JSON.stringify(minisH()) === JSON.stringify(['fA', 'fC', 'fE', 'fG']), 'os das outras tags viram contorno pequeno na coluna deles e o concluído (D) some (V40.56.0): ' + minisH().join(', '));
   ok(prog().endsWith('· 5 escondidos'), 'o aviso soma os dias: "' + prog() + '"');
   ok(!d.querySelector('.tl-hidden[data-mini-id]') && !d.querySelector('.tl-hidden.block-item'), 'o contorno não é bloco (não se arrasta pra outro dia nem abre o cartão)');
   ev('setTlDays(1)');

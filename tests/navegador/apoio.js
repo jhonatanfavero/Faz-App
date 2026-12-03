@@ -39,6 +39,8 @@ async function celular(browser, extra) {
     const ctx = await browser.newContext(Object.assign({ viewport: { width: 390, height: 844 }, deviceScaleFactor: 2, timezoneId: 'America/Sao_Paulo', locale: 'pt-BR', hasTouch: true, isMobile: true }, extra || {}));
     const dados = JSON.parse(fs.readFileSync(path.join(__dirname, '..', 'dados-ficticios.json'), 'utf8')).data;
     await ctx.addInitScript((d) => { try { if (!localStorage.getItem('tb_backlog_db')) for (const k in d) localStorage.setItem(k, d[k]); } catch (e) {} }, dados);
+    // V40.56.0: FUNDO=#rrggbb abre tudo com esse fundo da agenda e dos quadros (pra olhar as telas com a cor)
+    if (/^#[0-9a-fA-F]{6}$/.test(process.env.FUNDO || '')) await ctx.addInitScript((c) => { try { if (!localStorage.getItem('tb_board_bg')) localStorage.setItem('tb_board_bg', c); } catch (e) {} }, process.env.FUNDO.toLowerCase());
     return ctx;
 }
 async function abrir(extra) {
@@ -67,6 +69,7 @@ async function abrirPc() {
     const nuvem = 'var __mock = (function () { var module = { exports: {} };\n' + fs.readFileSync(path.join(__dirname, '..', 'mock_supabase.js'), 'utf8') + '\nreturn module.exports; })();\n' +
         '(function () { var UID = ' + JSON.stringify(UID) + ', SEED = ' + JSON.stringify(plano.push) + ', s = __mock.makeServer(), u = s.addUser("pessoa@teste.com", "senha123", UID);\n' +
         'u.meta = { faz_theme: "#10b981", faz_hours: [7, 24] };\n' +
+        (/^#[0-9a-fA-F]{6}$/.test(process.env.FUNDO || '') ? 'u.meta.faz_board_bg = ' + JSON.stringify(process.env.FUNDO.toLowerCase()) + '; u.meta.faz_board_at = 1;\n' : '') + // V40.56.0: FUNDO=#rrggbb
         '["listas", "tags", "tarefas", "blocos", "rotinas", "notas", "financas"].forEach(function (k) { (SEED[k] || []).forEach(function (r) { s.insert(k, UID, r); }); });\n' +
         's.storedSession = { access_token: "t", user: { id: UID, email: "pessoa@teste.com", user_metadata: u.meta } };\n' +
         'window.__nuvem = s; window.supabase = { createClient: __mock.makeCreateClient(s) }; })();';

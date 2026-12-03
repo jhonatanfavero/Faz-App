@@ -17,7 +17,8 @@
 // V40.42.0: Avisos dos compromissos em Configurações (cabe na janela; não registra o service worker só de abrir).
 // V40.43.0: "Colocar às"/"Soltar às" pelos Períodos (Semana com a tarefa na mão, arrastando, e a faixa do Dia compactado).
 // V40.44.0: blocos de baixo abrem espaço (esticar empurrando no Dia; "Encaixar às" na Semana e o "↓" no Dia).
-// V40.55.0: fundo dos quadros (Configurações → Aparência; a aba Quadros com a cor, o topo branco, a Agenda sem).
+// V40.55.0: fundo dos quadros (Configurações → Aparência; a aba Quadros com a cor, o topo branco). V40.56.0: a Agenda também
+// (Semana com os dias claros e o nome branco; Dia com a régua clara); as Notas sem.
 // O jsdom não mede tela nem rola; aqui é um Chrome de verdade, com a "nuvem" de mentira do apoio.js.
 // Opcional: precisa do Playwright. Uso: node tests/navegador/tela_pc.js   (CHROME=… e FOTOS=… como nos outros)
 const fs = require('fs');
@@ -826,7 +827,7 @@ const hhmm = (m) => String(Math.floor(m / 60)).padStart(2, '0') + ':' + String(m
   }
 
   { // V40.55.0 (bloco próprio)
-  console.log('\nV40.55.0) Fundo dos quadros (Configurações → Aparência):');
+  console.log('\nV40.55.0) Fundo dos quadros e (V40.56.0) da agenda (Configurações → Aparência):');
   await p.locator('#tab-listas').click(); await p.waitForTimeout(250);
   await p.locator('#btn-cfg').click(); await p.waitForTimeout(250);
   await p.locator('[data-cfg-open="cor"]').click(); await p.waitForTimeout(150);
@@ -851,9 +852,24 @@ const hhmm = (m) => String(Math.floor(m / 60)).padStart(2, '0') + ':' + String(m
   ok(fv.bg === 'rgb(0, 121, 191)' && fv.topo === 'rgb(255, 255, 255)' && fv.col === 'rgb(250, 250, 250)', `a aba Quadros fica azul (${fv.bg}); o topo continua branco e as listas claras`);
   ok(fv.abaOn === 'rgb(255, 255, 255)' && fv.abaOnTxt === 'rgb(24, 24, 27)' && fv.novoQuadro === 'rgb(255, 255, 255)' && fv.novaTxt === 'rgb(255, 255, 255)', 'a aba do quadro aberto fica branca (letra escura); o "Novo quadro" e o "Nova lista" com letra branca');
   await foto(p, 'pc-quadros-fundo-azul.png');
+  // V40.56.0: a Agenda com o mesmo fundo. Semana: os dias claros por cima e o nome da semana branco; Dia: a régua branca
   await p.locator('#tab-agenda').click(); await p.waitForTimeout(300);
+  if (await p.evaluate(() => !document.querySelector('.ag-view[data-view="week"]').classList.contains('on'))) { await p.locator('.ag-view[data-view="week"]').click(); await p.waitForTimeout(300); }
+  const agenda = () => p.evaluate(() => {
+    const v = document.getElementById('view-board'), col = document.querySelector('#ag-cols > section'), hr = document.querySelector('#ag-timeline > span.text-zinc-400') || document.querySelector('#ag-timeline .ag-cline'), ln = document.querySelector('#ag-timeline > .border-t');
+    return { bg: getComputedStyle(v).backgroundColor, titulo: getComputedStyle(document.getElementById('ag-cal-btn')).color, col: col && getComputedStyle(col).backgroundColor, hora: hr && getComputedStyle(hr).color, linha: ln && getComputedStyle(ln).borderTopColor, dica: getComputedStyle(document.getElementById('ag-tip')).color };
+  });
+  let ag = await agenda();
+  ok(ag.bg === 'rgb(0, 121, 191)' && ag.titulo === 'rgb(255, 255, 255)' && ag.col === 'rgb(250, 250, 250)', `na Agenda, o mesmo fundo (V40.56.0): Semana azul (${ag.bg}), o nome da semana branco e os dias claros por cima`);
+  await foto(p, 'pc-agenda-fundo-azul-semana.png');
+  await p.locator('.ag-view[data-view="day"]').click(); await p.waitForTimeout(400);
+  ag = await agenda();
+  ok(ag.bg === 'rgb(0, 121, 191)' && ag.hora === 'rgba(255, 255, 255, 0.82)' && (ag.linha === null || ag.linha === 'rgba(255, 255, 255, 0.2)') && ag.dica === 'rgba(255, 255, 255, 0.82)', `no Dia, a régua (horas ${ag.hora}, linhas ${ag.linha || 'compactadas'}) e a dica ficam claras`);
+  await foto(p, 'pc-agenda-fundo-azul-dia.png');
+  await p.locator('.ag-view[data-view="week"]').click(); await p.waitForTimeout(300);
+  await p.locator('#tab-notas').click(); await p.waitForTimeout(300);
   fv = await fundo();
-  ok(fv.bg === 'rgba(0, 0, 0, 0)', 'na Agenda: sem o fundo (' + fv.bg + ')');
+  ok(fv.bg === 'rgba(0, 0, 0, 0)', 'nas Notas: sem o fundo (' + fv.bg + ')');
   await p.locator('#tab-listas').click(); await p.waitForTimeout(300);
   ok((await fundo()).bg === 'rgb(0, 121, 191)', 'de volta nos Quadros: azul');
   await p.locator('#btn-cfg').click(); await p.waitForTimeout(250);
@@ -863,6 +879,17 @@ const hhmm = (m) => String(Math.floor(m / 60)).padStart(2, '0') + ':' + String(m
   const mp = await p.evaluate(() => window.__nuvem.users.get('pessoa@teste.com').meta);
   fv = await fundo();
   ok(mp.faz_board_bg === '' && fv.bg === 'rgba(0, 0, 0, 0)' && fv.abaOn !== 'rgb(255, 255, 255)', 'Padrão: a aba Quadros volta pro cinza de sempre (e a aba aberta, pra cor do app)');
+  await p.locator('#tab-agenda').click(); await p.waitForTimeout(300);
+  ag = await agenda();
+  ok(ag.bg === 'rgba(0, 0, 0, 0)' && ag.titulo !== 'rgb(255, 255, 255)', 'e a Agenda também (o nome da semana volta a ser escuro)');
+  await p.locator('#tab-listas').click(); await p.waitForTimeout(300);
+  const volta = (process.env.FUNDO || '').toLowerCase(); // FUNDO=#rrggbb (apoio.js): o resto das telas continua com ele
+  if (/^#[0-9a-f]{6}$/.test(volta)) {
+    await p.locator('#btn-cfg').click(); await p.waitForTimeout(250);
+    await p.locator('[data-cfg-open="cor"]').click(); await p.waitForTimeout(150);
+    await p.evaluate((c) => { const b = document.querySelector('#cfg-board-bgs [data-cfg-bbg="' + c + '"]'); if (b) b.click(); }, volta); await p.waitForTimeout(400);
+    await p.keyboard.press('Escape'); await p.waitForTimeout(250);
+  }
   }
 
   { // V40.33.0 (bloco próprio)

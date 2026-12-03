@@ -925,6 +925,11 @@ function agVisible(b) {
     if (!agTagFilter) return true;
     return agTagFilter === '__none__' ? !agTagFind(b.tagId) : b.tagId === agTagFilter;
 }
+// V40.56.0: com o "Ocultar concluídos" ligado, o concluído some de vez, sem o contorno do olhinho. Pedido dele (03/12,
+// 11h15): "quando ocultar concluídos ele está ficando com o card com o olhinho, quero que ele suma no celular e fique só os
+// horários que não tem e os que não estão concluídos". O horário dele continua ocupado (não vira Tempo Livre nem lugar
+// de soltar a tarefa da mão) e ele continua contando no "· N escondidos". O contorno fica pro que a tag esconde.
+function agGone(b) { return !!(b && agHideDone && b.completed && !showOnlyCompleted); }
 function agHiddenTxt(n) { return n ? ` · ${n} ${n === 1 ? 'escondido' : 'escondidos'}` : ''; }
 function agSafeHex(c) { return /^#[0-9a-fA-F]{3,8}$/.test(String(c || '')) ? c : '#a1a1aa'; }
 // O bloco escondido pelo filtro: só o contorno no horário dele. Tocar abre o filtro (com a tarefa na mão, nada: é horário ocupado).
@@ -1395,7 +1400,7 @@ function tlRenderMulti() {
         let cur = lo;
         list.forEach(b => {
             if (b.startMin > cur) col.appendChild(tlMiniGap(ds, cur, b.startMin - cur));
-            if (agVisible(b)) col.appendChild(tlMiniBlock(b, ds)); else { hidden++; col.appendChild(tlHiddenEl(b, true)); } // V40.45.0
+            if (agVisible(b)) col.appendChild(tlMiniBlock(b, ds)); else { hidden++; if (!agGone(b)) col.appendChild(tlHiddenEl(b, true)); } // V40.45.0 (V40.56.0: o concluído some)
             cur = Math.max(cur, b.startMin + b.duration);
             if (b.type !== 'past') occupied += b.duration;
         });
@@ -1654,7 +1659,7 @@ function renderTimeline() {
     document.getElementById('progress-text').textContent = `Planejado (${pct}%)` + agHiddenTxt(agHidden); // V40.45.0: "· 2 escondidos" (textContent: o jsdom não tem innerText)
 
     // V40.45.0: o bloco escondido pelo filtro vira só o contorno no horário dele
-    renderQueue.forEach(block => { if (block.type !== 'empty' && !showOnlyDelayed && !showOnlyCompleted && !agVisible(block)) container.appendChild(tlHiddenEl(block, false)); else drawBlock(block); });
+    renderQueue.forEach(block => { if (block.type !== 'empty' && !showOnlyDelayed && !showOnlyCompleted && !agVisible(block)) { if (!agGone(block)) container.appendChild(tlHiddenEl(block, false)); } else drawBlock(block); }); // V40.56.0: o concluído escondido some de vez
     if (pendingIntent && !showOnlyDelayed && !showOnlyCompleted) pushPillsInto(container, dailyDb, getActiveDateStr(), false); // V40.44.0
     // V40.24.0: com tarefa na mão e sublista no dia, a dica lembra que dá pra soltar nela também
     const hint = document.getElementById('floating-hint');
@@ -4465,7 +4470,7 @@ window.exportFazBackup = async function() {
         payload = JSON.stringify({
             signature: FAZ_BACKUP_SIGNATURE,
             app: 'Faz / TimeBlock',
-            version: 'v40.55.0',
+            version: 'v40.56.0',
             exportedAt: new Date().toISOString(),
             summary: fazDataSummary(data),
             data: data
@@ -5036,6 +5041,19 @@ function blBgSync(onBoard) {
     new MutationObserver(sync).observe(sh, { attributes: true, attributeFilter: ['class', 'style'] });
     sync();
 })();
+// V40.56.0: O MESMO FUNDO NA AGENDA. Pedido dele (03/12, 11h03): "coloca pra mudar o fundo da agenda também quando muda
+// nos quadros". A mesma escolha (tb_board_bg) pinta a área da agenda (#timeline-scroll.ag-bg, com --board-bg). O topo
+// (a data, os dias e o Planejado) continua claro por cima e os blocos ficam com as cores deles; o que fica direto em cima
+// da cor (a régua, o Tempo Livre, os vagos, o contorno do filtro) vira claro no CSS (style.css, "V40.56.0").
+function agBgSync() {
+    const sc = document.getElementById('timeline-scroll');
+    if (!sc) return;
+    const c = boardBg || '';
+    sc.classList.toggle('ag-bg', !!c);
+    sc.classList.toggle('ag-bg-light', !!c && fazBgIsLight(c));
+    if (c) sc.style.setProperty('--board-bg', c); else sc.style.removeProperty('--board-bg');
+}
+agBgSync();
 // O ←: do quadro pra lista dos quadros; do resto, pro Menu.
 window.listBack = function() {
     if (activeListTab === 'backlog' && blView === 'board') return blShowBoards();
@@ -7879,6 +7897,7 @@ function fazBoardBgSave(c) {
     boardBg = c;
     try { if (c) localStorage.setItem('tb_board_bg', c); else localStorage.removeItem('tb_board_bg'); } catch (e) {}
     listTopSync(); // a tela das Listas aberta num quadro (atrás da Config) já fica com a cor
+    agBgSync(); // V40.56.0: e a agenda
     paintBoardBgPicker();
 }
 window.selectBoardBg = function(btn) {
@@ -7886,7 +7905,7 @@ window.selectBoardBg = function(btn) {
     if (c === (boardBg || '')) { paintBoardBgPicker(); return; } // tocar no mesmo não conta como mudança
     fazBoardBgSave(c);
     fazBoardTouch(); // vai pro PC (e ganha de uma mudança mais antiga feita lá)
-    showToast('Fundo dos quadros: ' + fazBoardBgName(c));
+    showToast('Fundo da agenda e dos quadros: ' + fazBoardBgName(c)); // V40.56.0: a agenda também
 };
 // A hora da última mudança daqui (tb__board_at), como a da cor do app (fazPrefsStamp): sempre maior que a última conhecida.
 function fazBoardStamp() {

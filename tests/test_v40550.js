@@ -76,9 +76,9 @@ const contrast = (a, b) => { const x = lum(a), y = lum(b); return (Math.max(x, y
   ok(pal.slice(1).every(([c]) => /^#[0-9a-f]{6}$/.test(c) && contrast(c, '#ffffff') >= 4.5), 'todas com a letra branca legível por cima (contraste de ' + Math.min(...pal.slice(1).map(([c]) => contrast(c, '#ffffff'))).toFixed(2) + ':1 ou mais)');
   ok(new Set(pal.map((x) => x[0])).size === 10 && new Set(pal.map((x) => x[1])).size === 10, 'nenhuma cor nem nome repetido');
   ok(pal.slice(1).every(([c]) => ev(`fazBgIsLight('${c}')`) === false) && ev("fazBgIsLight('#f5f5dc')") === true && ev("fazBgIsLight('#ffffff')") === true, 'cor clara (de fora da paleta) é reconhecida: a letra fica escura');
-  ok(/fundo dos quadros/.test($('config-main-menu').textContent), 'no menu da Config, a Aparência diz "Cor do app e fundo dos quadros"');
+  ok(/fundo da agenda e dos quadros/.test($('config-main-menu').textContent), 'no menu da Config, a Aparência diz "Cor do app e fundo da agenda e dos quadros" (V40.56.0)');
   openLook();
-  ok(/Fundo dos quadros/.test($('config-appearance-view').textContent) && tiles().length === 10 && J(tiles().map((b) => b.querySelector('.bbg-name').textContent)) === J(pal.map((x) => x[1])), 'Config → Aparência: "Fundo dos quadros", com as 10 opções e o nome de cada uma');
+  ok(/Fundo da agenda e dos quadros/.test($('config-appearance-view').textContent) && tiles().length === 10 && J(tiles().map((b) => b.querySelector('.bbg-name').textContent)) === J(pal.map((x) => x[1])), 'Config → Aparência: "Fundo da agenda e dos quadros" (V40.56.0), com as 10 opções e o nome de cada uma');
   ok(tiles().every((b) => b.getAttribute('role') === 'radio' && b.querySelectorAll('.bbg-prev i').length === 2) && tiles().slice(1).every((b) => b.querySelector('.bbg-prev').getAttribute('style') === 'background:' + b.dataset.bbg), 'cada uma é um quadrinho da cor, com 2 listas dentro');
   ok(J(tileOn()) === '[""]' && tiles()[0].getAttribute('aria-checked') === 'true' && L('tb_board_bg') === null, 'começa no Padrão (marcado)');
   openBoard();
@@ -87,7 +87,7 @@ const contrast = (a, b) => { const x = lum(a), y = lum(b); return (Math.max(x, y
   const at0 = Number(L('tb__board_at')) || 0;
   w.selectBoardBg(tile('#0079bf'));
   ok(L('tb_board_bg') === '#0079bf' && Number(L('tb__board_at')) > at0 && J(tileOn()) === '["#0079bf"]' && tile('#0079bf').getAttribute('aria-checked') === 'true', 'tocou no Azul: guardou (tb_board_bg), com a hora da mudança, e marcou');
-  ok(lastToast() === 'Fundo dos quadros: Azul', 'aviso: "' + lastToast() + '"');
+  ok(lastToast() === 'Fundo da agenda e dos quadros: Azul', 'aviso: "' + lastToast() + '"');
   const atB = L('tb__board_at');
   w.selectBoardBg(tile('#0079bf'));
   ok(L('tb__board_at') === atB, 'tocar no mesmo não conta como mudança');
@@ -120,7 +120,7 @@ const contrast = (a, b) => { const x = lum(a), y = lum(b); return (Math.max(x, y
   ok(w.fazApplyBoardBg('') === true && !sheet().classList.contains('bl-bg') && L('tb_board_bg') === null, 'chegou o padrão: o quadro volta pro branco');
   openLook();
   w.selectBoardBg(tile('#1f845a'));
-  ok(L('tb_board_bg') === '#1f845a' && lastToast() === 'Fundo dos quadros: Verde', 'escolheu o Verde');
+  ok(L('tb_board_bg') === '#1f845a' && lastToast() === 'Fundo da agenda e dos quadros: Verde', 'escolheu o Verde');
   {
     const B2 = await boot(REPO, { ...DADOS.data, tb_board_bg: 'red;background:url(//x)' });
     B2.w.eval("closeAllSheets(); openHub(); hubGo('backlog'); blOpenBoard('');");
@@ -163,7 +163,7 @@ const contrast = (a, b) => { const x = lum(a), y = lum(b); return (Math.max(x, y
   await syncDone(); await waitFor(() => ev('boardBg') === '#c9372c');
   ok(ev('boardBg') === '#c9372c' && L('tb_board_bg') === '#c9372c' && boardAt() === at1 + 5000, 'mudou no PC pra Vermelho: chegou no celular, com a hora de lá');
   ok(sheet().classList.contains('bl-bg') && bgOf() === '#c9372c' && barra() === '#c9372c', 'o quadro aberto já fica vermelho (a barra do Android também)');
-  ok(lastToast() === 'Fundo dos quadros mudou no outro aparelho 🎨', 'aviso: "' + lastToast() + '"');
+  ok(lastToast() === 'Fundo da agenda e dos quadros mudou no outro aparelho 🎨', 'aviso: "' + lastToast() + '"');
   ok(!server.log.slice(n0).some((x) => x.op === 'updateUser'), 'e não manda nada de volta pra conta');
   // mudança mais velha na conta não ganha
   Object.assign(meta(), { faz_board_bg: '#89609e', faz_board_at: 5 });
@@ -180,7 +180,7 @@ const contrast = (a, b) => { const x = lum(a), y = lum(b); return (Math.max(x, y
   Object.assign(meta(), { faz_theme: '#ef4444', faz_prefs_at: meta().faz_prefs_at + 9000, faz_board_bg: '#b83280', faz_board_at: meta().faz_board_at + 9000 });
   await syncDone(); await waitFor(() => ev('boardBg') === '#b83280');
   ok(ev('boardBg') === '#b83280' && ev('themeColor') === '#ef4444', 'a cor do app e o fundo mudaram juntos no PC: os dois chegaram (Rosa, vermelho)');
-  ok(lastToast() === 'Fundo dos quadros e outras configurações mudaram no outro aparelho', 'aviso: "' + lastToast() + '"');
+  ok(lastToast() === 'Fundo e outras configurações mudaram no outro aparelho', 'aviso: "' + lastToast() + '"');
   openLook();
   ok(J(tileOn()) === '["#b83280"]', 'Config → Aparência marca o Rosa');
 
@@ -244,7 +244,7 @@ const contrast = (a, b) => { const x = lum(a), y = lum(b); return (Math.max(x, y
   await waitFor(() => pcBg() === '#b83280', 4000);
   ok(vb().classList.contains('bb-on') && pcBg() === '#b83280' && !vb().classList.contains('bb-light'), 'abriu com o fundo da conta (Rosa), não com o da sessão velha guardada no PC (Azul)');
   click(Q('tab-agenda')); await sleep(30);
-  ok(!vb().classList.contains('bb-on') && !pcBg(), 'na Agenda: sem o fundo');
+  ok(vb().classList.contains('bb-on') && pcBg() === '#b83280', 'na Agenda: o mesmo fundo (V40.56.0; até a V40.55.0 ficava sem)');
   click(Q('tab-notas')); await sleep(30);
   ok(!vb().classList.contains('bb-on'), 'nas Notas: sem o fundo');
   click(Q('tab-listas')); await sleep(30);
@@ -253,7 +253,7 @@ const contrast = (a, b) => { const x = lum(a), y = lum(b); return (Math.max(x, y
   ok(/#view-board\.bb-on \{[^}]*background: var\(--board-bg\)/.test(pcCss) && /#view-board\.bb-on \.qb-tab-wrap\.on \{ background: #fff;/.test(pcCss) && /#view-board\.bb-on #btn-new-list \{[^}]*color: var\(--bb-ink\)/.test(pcCss), 'o CSS: a cor atrás das listas, a aba do quadro aberto branca e o "Nova lista" claro');
   click(Q('btn-cfg')); await sleep(40);
   const sec = pd.querySelector('[data-cfg-sec="cor"]');
-  ok(sec.querySelector('.cfg-sec-t').textContent === 'Aparência' && J([...sec.querySelectorAll('.cfg-lbl')].map((x) => x.textContent)) === J(['Cor do app', 'Fundo dos quadros']), 'o tópico "Aparência" (era "Cor do app"): a cor do app e o fundo dos quadros');
+  ok(sec.querySelector('.cfg-sec-t').textContent === 'Aparência' && J([...sec.querySelectorAll('.cfg-lbl')].map((x) => x.textContent)) === J(['Cor do app', 'Fundo da agenda e dos quadros']), 'o tópico "Aparência" (era "Cor do app"): a cor do app e o fundo dos quadros');
   ok(pTiles().length === 10 && J(pTiles().map((b) => b.querySelector('.bbg-name').textContent)) === J(pal.map((x) => x[1])) && pTiles().every((b) => b.querySelectorAll('.bbg-prev i').length === 2), 'as 10 opções do celular, na mesma ordem, cada uma um quadrinho com o nome');
   ok(J(pOn()) === '["#b83280"]' && pTile('#b83280').getAttribute('aria-checked') === 'true', 'o atual (Rosa) está marcado');
   ok(/fundo Rosa$/.test(sumCor()) && Q('cfg-s-cor').querySelectorAll('.cfg-dot').length === 2, 'o tópico fechado diz a cor e o fundo: "' + sumCor() + '"');
@@ -262,7 +262,7 @@ const contrast = (a, b) => { const x = lum(a), y = lum(b); return (Math.max(x, y
   ok(vb().classList.contains('bb-on') && pcBg() === '#2b3440' && J(pOn()) === '["#2b3440"]', 'clicou no Grafite: a tela muda na hora');
   await waitFor(() => meta().faz_board_bg === '#2b3440'); await sleep(30);
   ok(meta().faz_board_bg === '#2b3440' && meta().faz_board_at > atPc0 && meta().faz_theme === theme0, 'gravou na conta, mais novo que o último (a cor do app continua a mesma)');
-  ok(pcToast() === 'Fundo dos quadros: Grafite. No celular muda na próxima sincronização.', 'aviso: "' + pcToast() + '"');
+  ok(pcToast() === 'Fundo da agenda e dos quadros: Grafite. No celular muda na próxima sincronização.', 'aviso: "' + pcToast() + '"');
   click(pTile(''));
   await waitFor(() => meta().faz_board_bg === ''); await sleep(30);
   ok(!vb().classList.contains('bb-on') && !pcBg() && meta().faz_board_bg === '' && J(pOn()) === '[""]', 'Padrão: a aba Quadros volta pro cinza de sempre (na conta: "")');
@@ -302,7 +302,7 @@ const contrast = (a, b) => { const x = lum(a), y = lum(b); return (Math.max(x, y
   openBoard();
   await syncDone(); await waitFor(() => ev('boardBg') === '#89609e');
   ok(ev('boardBg') === '#89609e' && bgOf() === '#89609e', 'o Roxo escolhido no PC chegou no celular (o quadro aberto já fica roxo)');
-  ok(lastToast() === 'Fundo dos quadros mudou no outro aparelho 🎨', 'aviso no celular: "' + lastToast() + '"');
+  ok(lastToast() === 'Fundo da agenda e dos quadros mudou no outro aparelho 🎨', 'aviso no celular: "' + lastToast() + '"');
   openLook();
   w.selectBoardBg(tile('#b9580f'));
   await waitFor(() => meta().faz_board_bg === '#b9580f', 12000);
@@ -318,7 +318,9 @@ const contrast = (a, b) => { const x = lum(a), y = lum(b); return (Math.max(x, y
   // ======================================================================================================
   console.log('\nG) Versão:');
   const sw = fs.readFileSync(path.join(REPO, 'sw.js'), 'utf8');
-  ok(/const CACHE_NAME = 'timeblock-v40-55-0';/.test(sw) && /\/\/ V10\.69 - v40\.55\.0 /.test(sw) && /v40\.55\.0<\/div>/.test(fs.readFileSync(path.join(REPO, 'index.html'), 'utf8')) && /v40\.55\.0<\/div>/.test(pcHtml) && /version: 'v40\.55\.0'/.test(fs.readFileSync(path.join(REPO, 'app.js'), 'utf8')), 'v40.55.0 (V10.69) no sw.js, nos dois selos e no app.js');
+  // (da V40.56.0 em diante, o número é o do sw.js: a suíte da versão nova confere qual é)
+  const vNum = ((sw.match(/const CACHE_NAME = 'timeblock-v(\d+-\d+-\d+)';/) || [])[1] || '').replace(/-/g, '.'), vRe = vNum.replace(/\./g, '\\.');
+  ok(/^40\.(5[5-9]\.\d+|[6-9]\d\.\d+)$/.test(vNum) && /\/\/ V10\.69 - v40\.55\.0 /.test(sw) && new RegExp(`v${vRe}<\\/div>`).test(fs.readFileSync(path.join(REPO, 'index.html'), 'utf8')) && new RegExp(`v${vRe}<\\/div>`).test(pcHtml) && new RegExp(`version: 'v${vRe}'`).test(fs.readFileSync(path.join(REPO, 'app.js'), 'utf8')), `v${vNum} (da V40.55.0 em diante) no sw.js, nos dois selos e no app.js`);
   ok(/V10\.69 - v40\.55\.0 \(Pedido dele em 03\/12, 08h07/.test(sw), 'o comentário da V40.55.0 no sw.js');
 
   console.log(`\n==== RESULTADO: ${pass} passaram, ${fail} falharam ====`);

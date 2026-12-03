@@ -71,6 +71,7 @@ const SUITES = [
     ['V40.53.4: PC, atalhos do zoom (Ctrl +, Ctrl − e Ctrl 0) nas Listas e na Semana; quadro novo abre no meio de uma releitura', 'test_v40534.js', [ROOT, DADOS]],
     ['V40.54.0: celular, sincronização mais rápida (tudo junto, começa logo, ouve a nuvem com o app aberto)', 'test_v40540.js', [ROOT, DADOS]],
     ['V40.55.0: fundo dos quadros (uma cor pra todos), em Aparência no celular e no PC, pela conta', 'test_v40550.js', [ROOT, DADOS]],
+    ['V40.56.0: o mesmo fundo na agenda (celular e PC) e o "Ocultar concluídos" sem o contorno do concluído', 'test_v40560.js', [ROOT, DADOS]],
     ['Texto digitado nunca vira HTML', 'test_injecao.js', [ROOT]],
 ];
 // A versão tem que ser a mesma no selo do celular, no selo do PC, no cache do service worker, no backup e no package.json.

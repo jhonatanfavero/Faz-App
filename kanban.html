@@ -327,6 +327,28 @@
     #view-board.bb-on .col-drop { background: var(--bb-ink); }
     #view-board.bb-on #board, #view-board.bb-on #qb-bar { scrollbar-color: var(--bb-line) transparent; }
     #view-board.bb-on #board::-webkit-scrollbar-thumb, #view-board.bb-on #qb-bar::-webkit-scrollbar-thumb { background: var(--bb-line); }
+    /* V40.56.0: o mesmo fundo na Agenda (pedido dele em 03/12, 11h03: "mudar o fundo da agenda também quando muda nos
+       quadros"). Os dias da Semana e os blocos do Dia continuam claros por cima; o que fica direto em cima da cor vira
+       claro: o nome da semana (ou do dia), a dica, a régua do Dia (horas e linhas), as faixas dos vagos compactados
+       (vidro), o contorno do que o filtro esconde e o "Nada agendado neste dia". */
+    #view-board.bb-on { --bb-ink2: rgba(255, 255, 255, .82); --bb-grid: rgba(255, 255, 255, .2); }
+    #view-board.bb-on.bb-light { --bb-ink2: #52525b; --bb-grid: rgba(0, 0, 0, .1); }
+    #view-board.bb-on #ag-cal-btn, #view-board.bb-on #ag-cal-btn .ph-caret-down { color: var(--bb-ink); }
+    #view-board.bb-on #ag-cal-btn:hover { background: var(--bb-soft); }
+    #view-board.bb-on #ag-tip { color: var(--bb-ink2); }
+    #view-board.bb-on #ag-timeline > .border-t { border-color: var(--bb-grid); }
+    #view-board.bb-on #ag-timeline > span.text-zinc-400, #view-board.bb-on .ag-cline { color: var(--bb-ink2); }
+    #view-board.bb-on #ag-timeline > p { color: var(--bb-ink); }
+    #view-board.bb-on .ag-cgap { border-color: var(--bb-line); background: repeating-linear-gradient(135deg, rgba(255, 255, 255, .16) 0 6px, rgba(255, 255, 255, .08) 6px 12px); color: var(--bb-ink); }
+    #view-board.bb-on .ag-cgap .ag-cgap-time { color: var(--bb-ink); }
+    #view-board.bb-on.bb-light .ag-cgap { background: repeating-linear-gradient(135deg, rgba(255, 255, 255, .65) 0 6px, rgba(255, 255, 255, .25) 6px 12px); }
+    #view-board.bb-on .ag-cgap:hover, #view-board.bb-on .ag-cgap:focus-visible { border-color: var(--focus); color: var(--focus); background: #fff; }
+    #view-board.bb-on .ag-cgap:hover .ag-cgap-time { color: inherit; }
+    #view-board.bb-on .ag-hidden { border-color: var(--bb-line); background: var(--bb-soft); }
+    #view-board.bb-on .ag-origin { border-color: var(--bb-line); }
+    #view-board.bb-on .ag-land { background: var(--bb-soft); }
+    #view-board.bb-on #ag-week, #view-board.bb-on #ag-day { scrollbar-color: var(--bb-line) transparent; }
+    #view-board.bb-on #ag-week::-webkit-scrollbar-thumb, #view-board.bb-on #ag-day::-webkit-scrollbar-thumb { background: var(--bb-line); }
     .qb-d-ico { width: 38px; height: 38px; flex: none; border-radius: 11px; display: inline-flex; align-items: center; justify-content: center; font-size: 19px; color: var(--focus); background: color-mix(in srgb, var(--focus) 12%, #fff); }
     .col.col-shared { border-style: dashed; border-color: #d4d4d8; }
     #toast { transition: opacity .2s, transform .2s; }
@@ -1283,9 +1305,9 @@
                 <div id="cfg-sec-cor" class="cfg-sec-b hidden">
                 <p class="cfg-lbl">Cor do app</p>
                 <div id="cfg-colors" class="flex flex-wrap gap-2.5" role="radiogroup" aria-label="Cor do app"></div>
-                <p class="cfg-lbl mt-4">Fundo dos quadros</p>
-                <div id="cfg-board-bgs" class="bbg-grid" role="radiogroup" aria-label="Fundo dos quadros"></div>
-                <p class="mt-2.5 text-[12px] text-zinc-500">Uma cor pra todos os quadros (o Pessoal também).</p>
+                <p class="cfg-lbl mt-4">Fundo da agenda e dos quadros</p>
+                <div id="cfg-board-bgs" class="bbg-grid" role="radiogroup" aria-label="Fundo da agenda e dos quadros"></div>
+                <p class="mt-2.5 text-[12px] text-zinc-500">Uma cor pra agenda e pra todos os quadros (o Pessoal também).</p>
                 </div>
             </section>
             <section class="cfg-sec" data-cfg-sec="horario">
@@ -1392,7 +1414,7 @@
 </div>
 <div id="cal-pop" class="hidden fixed z-[80] w-64 bg-white border border-zinc-200 rounded-xl shadow-xl p-3" role="dialog" aria-label="Escolher o dia"></div>
 <!-- Selo de versão: o mesmo número do app do celular -->
-<div id="pc-version" class="fixed bottom-1 right-2 z-[5] text-[10px] text-zinc-400 font-mono pointer-events-none select-none">v40.55.0</div>
+<div id="pc-version" class="fixed bottom-1 right-2 z-[5] text-[10px] text-zinc-400 font-mono pointer-events-none select-none">v40.56.0</div>
 <!-- V40.25.0: aviso com Desfazer (embaixo à esquerda) depois de apagar, arquivar, mudar de lista ou mexer em várias coisas.
      z 45: fica atrás das janelas (z 50+). Some sozinho. -->
 <div id="undo-pill" class="hidden fixed bottom-5 left-5 z-[45] items-center gap-1.5 bg-zinc-900 text-white text-[13px] font-medium pl-4 pr-1.5 py-1.5 rounded-xl shadow-lg max-w-[min(520px,calc(100vw-40px))]" role="status" aria-live="polite">
@@ -2573,7 +2595,7 @@
             var tag = tagOf(b.tag_id), paint = paintOf(b.completed ? null : b.color);
             var top = agY(b.start_min) + 1, height = Math.max(agY(b.start_min + b.duration) - agY(b.start_min) - 2, 14);
             // V40.17.0: escondido pelo filtro → só um contorno apagado (o horário continua ocupado)
-            if (!agVisible(b)) { html += '<div class="ag-hidden" style="top:' + top + 'px;height:' + height + 'px" title="Escondido pelo filtro"></div>'; return; }
+            if (!agVisible(b)) { if (!(S.agHideDone && b.completed)) html += '<div class="ag-hidden" style="top:' + top + 'px;height:' + height + 'px" title="Escondido pelo filtro"></div>'; return; } // V40.56.0: o concluído com o "Ocultar concluídos" some de vez (como no celular)
             shownN++; shownMin += Number(b.duration) || 0;
             if (isSub(b)) { // V40.24.0: sublista (amarelinha, com os cartões que couberem)
                 // V40.47.1: 5 e 10 min (14 e 30 px) sem o respiro de cima e de baixo, com a linha no meio (a de 5 min, com
@@ -6035,8 +6057,8 @@
         S.boardBg = c;
         boardBgSync();
     }
-    function boardBgSync() {
-        var v = $('view-board'), on = !!S.boardBg && S.tab === 'listas';
+    function boardBgSync() { // V40.56.0: na Agenda também
+        var v = $('view-board'), on = !!S.boardBg && (S.tab === 'listas' || S.tab === 'agenda');
         if (!v) return;
         v.classList.toggle('bb-on', on);
         v.classList.toggle('bb-light', on && bbgLight(S.boardBg));
@@ -6068,7 +6090,7 @@
         try {
             var res = await S.sb.auth.updateUser({ data: { faz_board_bg: S.boardBg, faz_board_at: at } });
             if (res && res.error) throw res.error;
-            if (S.boardAt === at) toast('Fundo dos quadros: ' + bbgName(S.boardBg) + '. No celular muda na próxima sincronização.', 3600);
+            if (S.boardAt === at) toast('Fundo da agenda e dos quadros: ' + bbgName(S.boardBg) + '. No celular muda na próxima sincronização.', 3600); // V40.56.0
         } catch (e) {
             if (S.boardAt === at) { S.boardAt = prev.at; setBoardBg(prev.bg); renderCfg(false); } // nada mais novo por cima: volta como estava
             fail(e);

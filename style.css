@@ -922,6 +922,33 @@ button.fx-row:active { background: #f7f7f9; }
 #list-sheet.bl-bg:not(.fx-open) .lt-back:active, #list-sheet.bl-bg:not(.fx-open) .lt-more:active { background: var(--bb-soft2); }
 #list-sheet.bl-bg:not(.fx-open) .zoom-col-slot { border-color: var(--bb-line); background: var(--bb-soft); }
 #list-sheet.bl-bg:not(.fx-open) .qb-empty { width: calc(100% - 12px); border-radius: 16px; background: #fff; }
+/* V40.56.0: O MESMO FUNDO NA AGENDA (pedido dele em 03/12, 11h03). #timeline-scroll.ag-bg com --board-bg (agBgSync,
+   app.js). O topo (a data, os dias e o Planejado) continua claro por cima e os blocos ficam com as cores deles. O que fica
+   direto em cima da cor vira claro: a régua (as horas e as linhas), o Tempo Livre e a faixa do vago oculto (um vidro com a
+   letra branca), o contorno do que o filtro esconde, a linha entre os dias (2 ou 3 na tela) e o "nada encontrado" da
+   busca. As partes dos Períodos, o "↓ Encaixar" e os botões brancos continuam como são. */
+#timeline-scroll.ag-bg { --bb-ink: #fff; --bb-ink2: rgba(255, 255, 255, .8); --bb-soft: rgba(255, 255, 255, .14); --bb-soft2: rgba(255, 255, 255, .24); --bb-line: rgba(255, 255, 255, .55); --bb-grid: rgba(255, 255, 255, .18); background-color: var(--board-bg); }
+#timeline-scroll.ag-bg.ag-bg-light { --bb-ink: #18181b; --bb-ink2: #52525b; --bb-soft: rgba(0, 0, 0, .04); --bb-soft2: rgba(0, 0, 0, .08); --bb-line: rgba(0, 0, 0, .28); --bb-grid: rgba(0, 0, 0, .08); }
+#timeline-scroll.ag-bg #y-axis { border-right-color: var(--bb-grid); }
+#timeline-scroll.ag-bg #y-axis > div { color: var(--bb-ink2); }
+#timeline-scroll.ag-bg #grid-lines > div { border-top-color: var(--bb-grid); }
+#timeline-scroll.ag-bg .block-item.bg-hatched { border-color: var(--bb-line); background-color: var(--bb-soft); background-image: repeating-linear-gradient(45deg, transparent 0 8px, rgba(255, 255, 255, .06) 8px 10px); }
+#timeline-scroll.ag-bg .block-item.bg-hatched.opacity-60 { opacity: .9; }
+#timeline-scroll.ag-bg .block-item.bg-hatched .text-zinc-500, #timeline-scroll.ag-bg .block-item.bg-hatched .text-zinc-600,
+#timeline-scroll.ag-bg .block-item.bg-hatched .tl-gap-txt, #timeline-scroll.ag-bg .block-item.bg-hatched .text-app-focus { color: var(--bb-ink); }
+#timeline-scroll.ag-bg .block-item.bg-hatched .bg-black\/5 { background-color: var(--bb-soft2); }
+#timeline-scroll.ag-bg .block-item.bg-hatched .text-red-500 { color: #fee2e2; }
+#timeline-scroll.ag-bg.ag-bg-light .block-item.bg-hatched .text-red-500 { color: #b91c1c; }
+#timeline-scroll.ag-bg .tl-hidden { border-color: var(--bb-line); background: var(--bb-soft); color: var(--bb-ink2); }
+#timeline-scroll.ag-bg .tl-col.tl-col-next { border-left-color: var(--bb-grid); }
+#timeline-scroll.ag-bg .tl-col.tl-col-today { background: rgba(255, 255, 255, .07); }
+#timeline-scroll.ag-bg.ag-bg-light .tl-col.tl-col-today { background: rgba(0, 0, 0, .03); }
+#timeline-scroll.ag-bg .tl-mini-gap.drop { border-color: var(--bb-ink); background: var(--bb-soft); color: var(--bb-ink); }
+#timeline-scroll.ag-bg .tl-multi-band { border-color: var(--bb-line); background-color: var(--bb-soft); background-image: none; }
+#timeline-scroll.ag-bg .tl-src { border-color: var(--bb-line); }
+#timeline-scroll.ag-bg #blocks-container > .text-center > p { color: var(--bb-ink); }
+#timeline-scroll.ag-bg #blocks-container > .text-center > p + p { color: var(--bb-ink2); }
+
 /* a escolha em Config → Aparência: um quadrinho de cada cor (com 2 listas) e o nome embaixo */
 .bbg-grid { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 12px 8px; }
 .bbg-tile { min-width: 0; display: flex; flex-direction: column; align-items: center; gap: 5px; border-radius: 12px; -webkit-tap-highlight-color: transparent; }

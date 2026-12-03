@@ -1626,7 +1626,7 @@
             // V40.55.0: o fundo dos quadros, com a hora dele (CORE.boardPlan)
             var b = typeof window.fazBoardBg === 'function' ? CORE.boardPlan(window.fazBoardBg(), meta, Date.now()) : { apply: null, push: null, at: 0 };
             if (b.apply && typeof window.fazApplyBoardBg === 'function' && window.fazApplyBoardBg(b.apply.bg)) {
-                msg = msg ? 'Fundo dos quadros e outras configurações mudaram no outro aparelho' : 'Fundo dos quadros mudou no outro aparelho 🎨';
+                msg = msg ? 'Fundo e outras configurações mudaram no outro aparelho' : 'Fundo da agenda e dos quadros mudou no outro aparelho 🎨'; // V40.56.0: a agenda também
             }
             if (b.at && typeof window.fazSetBoardBgAt === 'function') window.fazSetBoardBgAt(b.at);
             if (msg) toast(msg);

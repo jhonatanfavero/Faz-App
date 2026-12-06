@@ -847,5 +847,75 @@ const { abrir } = require('./apoio');
   ok((await dom()).join() === (await ord()).join() && await m.evaluate((c) => { const w = document.getElementById('backlog-columns-wrapper'), el = document.querySelector(`#backlog-columns-wrapper > [data-column-id="${c}"]`), wr = w.getBoundingClientRect(), r = el.getBoundingClientRect(); return activeColumnId === c && Math.abs(r.left - (wr.left + 12)) < 3; }, C[0]), 'a tela já está na lista movida (no lugar novo)');
   await volta(); await m.waitForTimeout(200);
   }
+
+  // ======================================================================================================
+  { // V40.56.1 (pedido dele em 06/12): "quando expandir um cartao e mexer na tela pra cima ou pra baixo ou para outro dia
+    // faz esse cartao retrair". Até a V40.56.0 fechava quando o cartão saía da tela rolando.
+  console.log('\nQ) O cartão aberto na agenda continua aberto rolando com o dedo e indo pra outro dia; dois toques abrem e fecham (V40.56.1):');
+  const QD = '2030-08-05', QD2 = '2030-08-06', QA = 'f_q561a';
+  await m.evaluate((ds) => {
+    closeAllSheets(); setTlDays(1);
+    const mk = (id, t, s, d, mbs) => ({ id, title: t, date: ds, startMin: s, duration: d, type: 'focus', theme: 'blue', completed: false, expanded: false, linkedNoteIds: [], microblocks: mbs || [] });
+    db = db.filter((b) => b.date !== ds);
+    db.push(mk('f_q561b', 'Geo Tonial', 585, 30), mk('f_q561a', 'Sistema Atelie', 615, 30, [{ title: 'Deixar agenda pagina inicial' }, { title: 'Mudar cores' }]), mk('f_q561c', 'Rescisao', 720, 5));
+    saveDb(); agGoDate(ds);
+    document.getElementById('timeline-scroll').scrollTop = Math.max(0, tlY(585) - 120);
+  }, QD);
+  await m.waitForTimeout(400);
+  const qst = () => m.evaluate((id) => { const b = db.find((x) => x.id === id), sc = document.getElementById('timeline-scroll'); const el = [...sc.querySelectorAll('.block-item')].find((e) => e.dataset.blockId === id); const r = el && el.getBoundingClientRect(), tr = sc.getBoundingClientRect(); return { exp: !!(b && b.expanded), dia: getActiveDateStr(), barra: !!(el && el.querySelector('.blk-bar')), fora: r ? (r.bottom < tr.top || r.top > tr.bottom) : null, top: sc.scrollTop }; }, QA);
+  const caret = await m.evaluate((id) => { const el = [...document.querySelectorAll('#timeline-scroll .block-item')].find((e) => e.dataset.blockId === id); const r = el.querySelector('[title="Expandir/Recolher"]').getBoundingClientRect(); return { x: r.left + r.width / 2, y: r.top + r.height / 2 }; }, QA);
+  await touch('touchStart', caret); await m.waitForTimeout(60); await touch('touchEnd'); await m.waitForTimeout(450);
+  const q0 = await qst();
+  ok(q0.exp && q0.barra && !q0.fora, 'tocou no ⌄ do cartão "Sistema Atelie": abriu (o checklist e Editar | Duplicar | Arquivar | Apagar)');
+  const dedo = async (from, to, steps = 10) => { await touch('touchStart', from); for (let i = 1; i <= steps; i++) { await touch('touchMove', { x: from.x + (to.x - from.x) * i / steps, y: from.y + (to.y - from.y) * i / steps }); await m.waitForTimeout(16); } await touch('touchEnd'); await m.waitForTimeout(500); };
+  await dedo({ x: 200, y: 750 }, { x: 200, y: 150 }); await dedo({ x: 200, y: 750 }, { x: 200, y: 150 });
+  // (no Chrome sem tela, a rolagem do dedo nem sempre avisa a página a cada passo: a rolagem por conta garante o aviso)
+  await m.evaluate(() => { const sc = document.getElementById('timeline-scroll'); sc.scrollTop += 1200; sc.dispatchEvent(new Event('scroll')); }); await m.waitForTimeout(450);
+  const q1 = await qst();
+  ok(q1.exp && q1.fora === true, `rolou com o dedo pra baixo até o cartão sair da tela: continua aberto (até a V40.56.0 fechava)`);
+  await dedo({ x: 200, y: 150 }, { x: 200, y: 750 });
+  await m.evaluate((id) => { const b = db.find((x) => x.id === id); document.getElementById('timeline-scroll').scrollTop = Math.max(0, tlY(b.startMin) - 160); }, QA); await m.waitForTimeout(400);
+  const q2 = await qst();
+  ok(q2.exp && q2.barra && !q2.fora, 'voltou rolando até ele: aberto, do jeito que ficou');
+  await foto(m, 'cel-cartao-aberto-depois-de-rolar.png');
+  await dedo({ x: 330, y: 600 }, { x: 110, y: 606 }, 6);
+  const q3 = await qst();
+  ok(q3.dia === QD2 && q3.exp, 'deslizou o dedo pro lado: foi pro dia seguinte e o cartão continua aberto');
+  await m.evaluate(() => { const sc = document.getElementById('timeline-scroll'); sc.scrollTop += 600; sc.dispatchEvent(new Event('scroll')); }); await m.waitForTimeout(400);
+  await dedo({ x: 110, y: 600 }, { x: 330, y: 606 }, 6);
+  await m.evaluate(() => { document.getElementById('timeline-scroll').dispatchEvent(new Event('scroll')); }); await m.waitForTimeout(400);
+  const q4 = await qst();
+  ok(q4.dia === QD && q4.exp, `rolou no outro dia e deslizou de volta: o cartão continua aberto${q4.fora ? ' (fora da tela, onde ficou a rolagem)' : ''}`);
+  await m.evaluate((id) => { const b = db.find((x) => x.id === id); document.getElementById('timeline-scroll').scrollTop = Math.max(0, tlY(b.startMin) - 160); }, QA); await m.waitForTimeout(400);
+  const q5 = await qst();
+  ok(q5.exp && q5.barra && !q5.fora, 'e lá está ele, aberto');
+  await foto(m, 'cel-cartao-aberto-outro-dia-e-volta.png');
+  // tocar no Tempo Livre com ele na tela continua fechando
+  const livre = await m.evaluate(() => { // um ponto do Tempo Livre que o dedo acerta mesmo (o cartão aberto cobre o começo do vago de baixo)
+    const sc = document.getElementById('timeline-scroll'), tr = sc.getBoundingClientRect();
+    for (const el of sc.querySelectorAll('#blocks-container .block-item.bg-hatched')) {
+      const r = el.getBoundingClientRect();
+      for (let y = Math.min(r.bottom, tr.bottom - 200) - 10; y > Math.max(r.top, tr.top + 140); y -= 20) { const x = r.left + r.width / 2, hit = document.elementFromPoint(x, y); if (hit && hit.closest('.block-item') === el) return { x, y }; }
+    }
+    return null;
+  });
+  if (livre) { await touch('touchStart', livre); await m.waitForTimeout(60); await touch('touchEnd'); await m.waitForTimeout(450); }
+  const q6 = await qst();
+  ok(!!livre && !q6.exp && !q6.barra, 'tocou no Tempo Livre com ele na tela: fecha (como antes)');
+  // V40.56.1 (20h00, "expandir e retrair cartao com touch duplo"): dois toques de verdade no cartão abrem e fecham
+  const qtit = () => m.evaluate((id) => { const el = [...document.querySelectorAll('#timeline-scroll .block-item')].find((e) => e.dataset.blockId === id); const r = el.querySelector('.block-title').getBoundingClientRect(); return { x: r.left + Math.min(40, r.width / 2), y: r.top + r.height / 2 }; }, QA);
+  const umToque = async (p, depois = 90) => { await touch('touchStart', p); await m.waitForTimeout(40); await touch('touchEnd'); await m.waitForTimeout(depois); };
+  const doisToques = async (p) => { await umToque(p); await umToque(p, 450); };
+  await doisToques(await qtit());
+  const q7 = await qst(), zoom = await m.evaluate(() => (window.visualViewport ? visualViewport.scale : 1));
+  ok(q7.exp && q7.barra && zoom === 1, 'dois toques de verdade no nome do cartão: abre (e a tela não dá zoom)');
+  await foto(m, 'cel-cartao-dois-toques-aberto.png');
+  await doisToques(await qtit());
+  const q8 = await qst();
+  ok(!q8.exp && !q8.barra, 'dois toques de novo: fecha');
+  await umToque(await qtit(), 600);
+  ok(!(await qst()).exp, 'um toque só: continua fechado');
+  await m.evaluate((ds) => { db = db.filter((b) => b.date !== ds); saveDb(); undoBarHide(); renderTimeline(); }, QD);
+  }
   await fim(errs.length ? '\nERROS DE PÁGINA: ' + errs.slice(0, 3).join(' | ') : '');
 })().catch((e) => { console.error('ERRO', e); process.exit(2); });

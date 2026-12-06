@@ -1214,7 +1214,7 @@ window.openSheetAt = function(start, dur, gap, exact, date) { // V40.26.0: date 
 // (evita abrir sem querer rolando a agenda) e, nas 3 primeiras vezes, explica o gesto.
 var tlTapPrev = null, tlTapHintT = null;
 function tlEmptyTap(e, block, date) {
-    if (db.some(x => x.expanded)) return; // com um cartão aberto, o toque só fecha ele
+    if (tlOpenShown()) return; // com um cartão aberto na tela, o toque só fecha ele (V40.56.1: aberto noutro dia não conta)
     const now = Date.now(), p = tlTapPrev, x = e.clientX || 0, y = e.clientY || 0, ds = date || getActiveDateStr();
     clearTimeout(tlTapHintT);
     if (p && p.start === block.startMin && p.date === ds && now - p.t < 450 && Math.abs(x - p.x) < 40 && Math.abs(y - p.y) < 40) {
@@ -3530,6 +3530,15 @@ function collapseAllBlocks() {
     db.forEach(b => { if (b.expanded) { b.expanded = false; changed = true; } });
     if (changed) renderTimeline();
 }
+// V40.56.1: o cartão aberto que está desenhado agora na agenda (aberto num dia que não está na tela não conta).
+function tlOpenShown() {
+    const b = db.find(x => x.expanded);
+    if (!b) return null;
+    const sc = document.getElementById('timeline-scroll');
+    if (!sc) return null;
+    for (const el of sc.querySelectorAll('.block-item')) if (el.dataset.blockId === b.id) return b;
+    return null;
+}
 
 // Flag para evitar retração durante drag/resize (a física já gerencia o expanded)
 let isPhysicsBusy = false;
@@ -3553,8 +3562,9 @@ let isPhysicsBusy = false;
 //
 //   ROTAS PRA FECHAR O EXPANDIDO:
 //   1. Botão ▲ do próprio card (toggleExpandBlock)
-//   2. Rolar até o card sumir do viewport + 20px (handler 3b, V40.2.18)
-//   3. Tocar em "Tempo Livre" ou área neutra (este handler)
+//   2. Tocar em "Tempo Livre" ou área neutra (este handler), com o card aberto NA TELA (V40.56.1)
+//   3. Abrir outro card (a regra "1 por vez") ou pôr 2 ou 3 dias na tela
+//   (Rolar não fecha mais: o handler 3b saiu na V40.56.1.)
 (function setupClickOutCollapse() {
     const timeline = document.getElementById('timeline-scroll');
     if (!timeline) return;
@@ -3578,70 +3588,39 @@ let isPhysicsBusy = false;
         }
 
         // Toque em área neutra (fora de cards) ou em Tempo Livre → fecha expandido.
-        collapseAllBlocks();
+        // V40.56.1: só o que está na tela; o aberto noutro dia continua aberto pra quando ele voltar.
+        if (tlOpenShown()) collapseAllBlocks();
     });
 })();
 
-// 3b) V40.2.18 — Scroll collapse por VISIBILIDADE (não mais por distância de scroll)
-//
-//   PROBLEMA RESOLVIDO:
-//   Versão antiga (V40.1.3) fechava o card expandido após apenas 30px de scroll.
-//   Isso quebrava o uso real: o usuário expandia o card pra ler microblocos / notas
-//   vinculadas, deslizava o dedo só pra ajustar a posição na tela, e o card já fechava.
-//
-//   NOVA LÓGICA (Opção A aprovada por Jhonatan + Jules):
-//   Em vez de medir "quanto rolou", medimos "o card expandido ainda está visível?".
-//   Usamos getBoundingClientRect() do card e do container #timeline-scroll.
-//   O card só é fechado quando sai COMPLETAMENTE do viewport visível do scroller,
-//   com TOLERÂNCIA de 20px de amortecimento (evita "piscadas" quando o card está
-//   bem na borda — fecharia/abriria/fecharia em micro-scrolls).
-//
-//   CRITÉRIOS DE FECHAMENTO (basta UM ser verdadeiro):
-//   - cardRect.bottom < timelineRect.top - TOLERANCE  → saiu pra cima
-//   - cardRect.top    > timelineRect.bottom + TOLERANCE → saiu pra baixo
-//
-//   GUARDS PRESERVADOS:
-//   - isPhysicsBusy: drag/resize não dispara collapse (mantido da V40.1.3)
-//   - Debounce 120ms: continua suavizando reação ao scroll
-//   - Click-out (handler 3a, linhas 1003–1021): intocado, continua fechando em tap
-//
-//   COMPATIBILIDADE:
-//   - Modo lista (filter-list-mode + search-mode): cards usam position:relative,
-//     mas getBoundingClientRect() funciona igual — retorna posição real na tela.
-//   - Múltiplos cards expandidos: impossível pela regra "1 por vez" da
-//     toggleExpandBlock (linha 985), então o break no primeiro encontrado basta.
-(function setupScrollCollapse() {
+// 3c) V40.56.1 — Dois toques (ou clique duplo) num cartão da agenda abrem ou fecham ele, como o ⌄/⌃ (pedido dele em
+//   06/12, 20h00: "vamos por também pra expandir e retrair cartao com touch duplo ou clique duplo"). Um toque só continua
+//   sem fazer nada (o dedo que encosta pra rolar, V40.2.19). Ficam de fora: botões, campos, o horário, o checklist, os
+//   cartões de dentro da sublista, a alça de arrastar e de esticar; o cartão de 5 min, que já abre com um toque; a tarefa na
+//   mão (o toque solta ela); e os dias lado a lado (lá o toque abre o dia). Mesma janela dos 2 toques no vazio: 450 ms, 40 px.
+let tlCardTapPrev = null;
+(function setupCardDoubleTap() {
     const timeline = document.getElementById('timeline-scroll');
     if (!timeline) return;
-    let scrollDebounce = null;
-    const TOLERANCE = 20; // px de margem antes de considerar o card "fora da tela"
-
-    timeline.addEventListener('scroll', () => {
-        if (isPhysicsBusy) return;
-        clearTimeout(scrollDebounce);
-        scrollDebounce = setTimeout(() => {
-            // Existe algum card expandido no db? Se não, nada a fazer.
-            const expandedBlock = db.find(b => b.expanded);
-            if (!expandedBlock) return;
-
-            // Localiza o elemento DOM do card expandido
-            const cardEl = timeline.querySelector(
-                `.block-item[data-block-id="${expandedBlock.id}"]`
-            );
-            if (!cardEl) return; // card não está renderizado (ex: mudou de dia) — nada a fazer
-
-            const cardRect = cardEl.getBoundingClientRect();
-            const timelineRect = timeline.getBoundingClientRect();
-
-            const saiuPraCima  = cardRect.bottom < timelineRect.top    - TOLERANCE;
-            const saiuPraBaixo = cardRect.top    > timelineRect.bottom + TOLERANCE;
-
-            if (saiuPraCima || saiuPraBaixo) {
-                collapseAllBlocks();
-            }
-        }, 120);
-    }, { passive: true });
+    const SKIP = 'button, a, input, textarea, select, label, [onclick], [contenteditable], .drag-handle, .resize-handle, .mb-item, .sub-card, .blk-bar';
+    timeline.addEventListener('click', (e) => {
+        const el = e.target.closest('.block-item');
+        const id = el ? el.dataset.blockId : null, b = id ? db.find(x => x.id === id) : null;
+        if (!b || b.type === 'empty' || el.onclick || pendingIntent || tlDays > 1 || isPhysicsBusy || e.target.closest(SKIP)) { tlCardTapPrev = null; return; }
+        const now = Date.now(), p = tlCardTapPrev, x = e.clientX || 0, y = e.clientY || 0;
+        if (p && p.id === id && now - p.t < 450 && Math.abs(x - p.x) < 40 && Math.abs(y - p.y) < 40) {
+            tlCardTapPrev = null;
+            toggleExpandBlock(id, e);
+            return;
+        }
+        tlCardTapPrev = { id, t: now, x, y };
+    });
 })();
+
+// 3b) V40.56.1 — Rolar NÃO fecha mais o card aberto (pedido dele em 06/12, 19h35: "quando expandir um cartao e mexer
+//   na tela pra cima ou pra baixo ou para outro dia faz esse cartao retrair"). Até a V40.56.0 o card fechava quando
+//   saía da tela rolando (V40.2.18), e também ao voltar de outro dia com ele fora da tela. Agora fica aberto até o ▲,
+//   um toque fora dele (com ele na tela, handler 3a), outro card aberto ou 2 ou 3 dias na tela.
 
 // --- 6. A FÍSICA MALEÁVEL ---
 function enablePhysics(el, block) {
@@ -4470,7 +4449,7 @@ window.exportFazBackup = async function() {
         payload = JSON.stringify({
             signature: FAZ_BACKUP_SIGNATURE,
             app: 'Faz / TimeBlock',
-            version: 'v40.56.0',
+            version: 'v40.56.1',
             exportedAt: new Date().toISOString(),
             summary: fazDataSummary(data),
             data: data

@@ -182,7 +182,9 @@ const UID = '22222222-2222-4222-8222-222222222222', EMAIL = 'agenda@teste.com';
   // ======================================================================================================
   console.log('\nE) Versão:');
   const sw = fs.readFileSync(path.join(REPO, 'sw.js'), 'utf8');
-  ok(/const CACHE_NAME = 'timeblock-v40-56-0';/.test(sw) && /\/\/ V10\.70 - v40\.56\.0 /.test(sw) && /v40\.56\.0<\/div>/.test(fs.readFileSync(path.join(REPO, 'index.html'), 'utf8')) && /v40\.56\.0<\/div>/.test(pcHtml) && /version: 'v40\.56\.0'/.test(fs.readFileSync(path.join(REPO, 'app.js'), 'utf8')), 'v40.56.0 (V10.70) no sw.js, nos dois selos e no app.js');
+  // (da V40.56.1 em diante, o número é o do sw.js: a suíte da versão nova confere qual é)
+  const vNum = ((sw.match(/const CACHE_NAME = 'timeblock-v(\d+-\d+-\d+)';/) || [])[1] || '').replace(/-/g, '.'), vRe = vNum.replace(/\./g, '\\.');
+  ok(/^40\.(56\.\d+|5[7-9]\.\d+|[6-9]\d\.\d+)$/.test(vNum) && /\/\/ V10\.70 - v40\.56\.0 /.test(sw) && new RegExp(`v${vRe}<\\/div>`).test(fs.readFileSync(path.join(REPO, 'index.html'), 'utf8')) && new RegExp(`v${vRe}<\\/div>`).test(pcHtml) && new RegExp(`version: 'v${vRe}'`).test(fs.readFileSync(path.join(REPO, 'app.js'), 'utf8')), `v${vNum} (da V40.56.0 em diante) no sw.js, nos dois selos e no app.js`);
   ok(/V10\.70 - v40\.56\.0 \(Pedido dele em 03\/12, 11h03/.test(sw), 'o comentário da V40.56.0 no sw.js');
 
   console.log(`\n==== RESULTADO: ${pass} passaram, ${fail} falharam ====`);

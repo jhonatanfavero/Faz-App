@@ -138,23 +138,29 @@ const { abrir } = require('./apoio');
   ok(await m.evaluate((c) => !document.getElementById('column-menu-modal').classList.contains('hidden') && document.getElementById('column-menu-title').textContent === 'TESTE ZOOM' && activeColumnId === c, nc), 'o ⋯ da lista abre o menu dela');
   await m.evaluate(() => { openDeleteColumn(); confirmDeleteColumn(); }); await m.waitForTimeout(400);
 
-  console.log('\nC) A beirada (o bug da foto: o quadro andava sozinho e o cartão caía 2 ou 3 listas pra frente):');
+  console.log('\nC) A beirada (V40.53.0: o quadro não sai andando sozinho; V40.56.3: empurrar o cartão pra beirada faz o quadro correr pro lado, uma lista por vez):');
   await m.evaluate(() => { setBacklogZoom(1); document.getElementById('backlog-columns-wrapper').scrollLeft = 0; }); await m.waitForTimeout(500);
   const e0 = await colIdsOf(cols[0]);
   const ep = await rect(`[data-bl-card="${e0[0]}"] .bl-cn`), wr1 = await rect(W);
   const sl = () => m.evaluate(() => document.getElementById('backlog-columns-wrapper').scrollLeft);
+  // espera o quadro passar de `min` e parar (duas leituras iguais seguidas); null se não andou
+  const plato = async (min, ms = 1600) => { const t0 = Date.now(); let prev = await sl(); while (Date.now() - t0 < ms) { await m.waitForTimeout(40); const v = await sl(); if (v > min + 2 && Math.abs(v - prev) < 0.5) return v; prev = v; } return null; };
+  const step = await m.evaluate(() => blStep());
   await press({ x: ep.left + 20, y: ep.y });
-  await glide({ x: ep.left + 20, y: ep.y }, { x: wr1.right - 8, y: ep.y + 40 });
-  await m.waitForTimeout(200);
-  ok((await sl()) === 0 && await m.evaluate(() => !document.getElementById('bl-edge').classList.contains('hidden')), 'dedo na beirada: a faixa aparece, mas o quadro espera um instante');
-  ok(await m.evaluate(() => _dragState.overColEl.dataset.columnId) === cols[1], 'soltando ali, o alvo é a lista da beiradinha (a próxima)');
+  await glide({ x: ep.left + 20, y: ep.y }, { x: ep.left + 60, y: ep.y + 40 });
   await m.waitForTimeout(700);
-  const step = await m.evaluate(() => blStep()), s1 = await sl();
-  ok(Math.abs(s1 - step) <= 2, `parado na beirada: o quadro anda UMA lista (${Math.round(s1)}px)`);
-  await glide({ x: wr1.right - 8, y: ep.y + 40 }, { x: wr1.x, y: ep.y + 40 }, 6); await m.waitForTimeout(700);
-  ok(Math.abs((await sl()) - s1) <= 2, 'saiu da beirada: o quadro para ali');
+  ok((await sl()) === 0 && await m.evaluate(() => document.getElementById('bl-edge').classList.contains('hidden')), 'arrastar o cartão um pouco pro lado, dentro da lista: o quadro não anda');
+  await glide({ x: ep.left + 60, y: ep.y + 40 }, { x: wr1.right - 8, y: ep.y + 40 });
+  const tE = Date.now(), pc1 = await plato(0), dtE = Date.now() - tE;
+  ok(pc1 !== null && Math.abs(pc1 - step) <= 2 && await m.evaluate(() => !document.getElementById('bl-edge').classList.contains('hidden')), `empurrou o cartão pra beirada: a faixa aparece e o quadro anda UMA lista (${Math.round(pc1 || 0)}px, em ${dtE} ms)`);
+  const pc2 = await plato(pc1 || 0);
+  ok(pc2 !== null && Math.abs(pc2 - 2 * step) <= 2, `continuou lá: o quadro segue andando, uma lista por vez (${Math.round(pc2 || 0)}px)`);
+  await glide({ x: wr1.right - 8, y: ep.y + 40 }, { x: wr1.x - 60, y: ep.y + 40 }, 6); await m.waitForTimeout(500);
+  const pc3 = await sl(); await m.waitForTimeout(700);
+  ok(Math.abs((await sl()) - pc3) <= 2 && await m.evaluate(() => document.getElementById('bl-edge').classList.contains('hidden')), `voltou o cartão pro meio: a faixa some e o quadro para ali (${Math.round(pc3)}px)`);
+  const alvoC = cols[Math.round(pc3 / step)];
   await drop();
-  ok((await colIdsOf(cols[1])).includes(e0[0]), 'soltou: o cartão foi pra lista que estava na tela (a 2ª)');
+  ok((await colIdsOf(alvoC)).includes(e0[0]), `soltou: o cartão foi direto pra lista que estava na tela (a ${Math.round(pc3 / step) + 1}ª), que não aparecia quando ele pegou o cartão`);
   await m.evaluate(() => { document.getElementById('backlog-columns-wrapper').scrollLeft = 0; }); await m.waitForTimeout(400);
   const hd = await rect(`[data-column-id="${cols[0]}"] .bl-cname`);
   await press({ x: hd.left + 10, y: hd.y }); await m.waitForTimeout(900);
@@ -778,17 +784,17 @@ const { abrir } = require('./apoio');
   await m.tap('#undo-bar-undo'); await m.waitForTimeout(400);
   ok((await ord()).join() === C.join() && (await dom()).join() === C.join(), 'Desfazer (com o dedo): a ordem volta');
 
-  // P2: parado na beirada, o quadro anda UMA lista por vez (antes corria sozinho e a lista caía lá longe)
+  // P2: parado na beirada, o quadro anda UMA lista por vez (antes corria sozinho e a lista caía lá longe); V40.56.3: mais rápido
   await volta(); await m.waitForTimeout(300);
   const wrR = await rect('#backlog-columns-wrapper'), hh = await pega(C[0]), passo = await m.evaluate(() => blStep());
-  await press(hh); await glide(hh, { x: wrR.right - 8, y: hh.y + 4 }, 10); await m.waitForTimeout(200);
+  const platoP = async (min, ms = 1600) => { const t0 = Date.now(); let prev = await sl(); while (Date.now() - t0 < ms) { await m.waitForTimeout(40); const v = await sl(); if (v > min + 2 && Math.abs(v - prev) < 0.5) return v; prev = v; } return null; };
+  await press(hh); await glide(hh, { x: wrR.right - 8, y: hh.y + 4 }, 10); await m.waitForTimeout(120);
   ok((await sl()) === 0 && await m.evaluate(() => !document.getElementById('bl-edge').classList.contains('hidden')) && passo > 100, 'dedo na beirada: a faixa aparece e o quadro espera um instante');
-  await m.waitForTimeout(650);
-  const e1 = await sl();
-  ok(Math.abs(e1 - passo) <= 2, `parado lá: o quadro anda uma lista (${Math.round(e1)}px, a lista tem ${passo}px com o vão)`);
-  await m.waitForTimeout(900);
-  const e2 = await sl();
-  ok(Math.abs(e2 - 2 * passo) <= 2, `continua parado: anda mais uma (${Math.round(e2)}px), uma de cada vez`);
+  const e1 = await platoP(0);
+  ok(e1 !== null && Math.abs(e1 - passo) <= 2, `parado lá: o quadro anda uma lista (${Math.round(e1 || 0)}px, a lista tem ${passo}px com o vão)`);
+  const e2 = await platoP(e1 || 0);
+  ok(e2 !== null && Math.abs(e2 - 2 * passo) <= 2, `continua parado: anda mais uma (${Math.round(e2 || 0)}px), uma de cada vez`);
+  await glide({ x: wrR.right - 8, y: hh.y + 4 }, { x: wrR.x, y: hh.y + 4 }, 6); await m.waitForTimeout(500);
   const p2 = await meio();
   await drop();
   const o2 = await ord();
@@ -955,6 +961,46 @@ const { abrir } = require('./apoio');
   const r5 = r4 ? await medir('edit-task-title') : null;
   ok(!!r5 && r5.len === nomeMais.length && r5.sh <= r5.h + 2 && r5.linhas >= 2, `o Editar do bloco abre com o nome inteiro à vista (${r5 ? r5.linhas : 0} linhas)`);
   await m.evaluate((ds) => { cancelEdit(); closeAllSheets(); db = db.filter((b) => b.date !== ds); saveDb(); undoBarHide(); renderTimeline(); }, RD);
+  }
+
+  // ======================================================================================================
+  { // V40.56.3 (pedido dele em 07/12, 17h00, com a foto de 2 listas na tela e o cartão arrastado até a borda): "quando
+    // arrasta pra borda lateral quero que corra pro lado pra poder mover direto pras listas que não aparecem"
+  console.log('\nS) 2 listas na tela: o cartão empurrado pra borda faz o quadro correr pro lado (V40.56.3):');
+  await m.evaluate(() => { closeAllSheets(); openListSheet(); setBacklogZoom(2); document.getElementById('backlog-columns-wrapper').scrollLeft = 0; document.querySelectorAll('.bl-col').forEach((x) => { x.scrollTop = 0; }); });
+  await m.waitForTimeout(700);
+  const SC = await m.evaluate(() => blCols().map((c) => c.id));
+  const sSl = () => m.evaluate(() => document.getElementById('backlog-columns-wrapper').scrollLeft);
+  const sPlato = async (min, ms = 1600) => { const t0 = Date.now(); let prev = await sSl(); while (Date.now() - t0 < ms) { await m.waitForTimeout(40); const v = await sSl(); if (v > min + 2 && Math.abs(v - prev) < 0.5) return v; prev = v; } return null; };
+  const sPasso = await m.evaluate(() => blStep()), sWr = await rect('#backlog-columns-wrapper');
+  const faixa = () => m.evaluate(() => !document.getElementById('bl-edge').classList.contains('hidden'));
+  // (1) da lista da esquerda pra da direita, pego pela ponta esquerda e posto em cima dela: o quadro não anda
+  const sL = await colIdsOf(SC[0]), sLr = await rect(`[data-bl-card="${sL[0]}"]`), sRr = await rect(`[data-column-id="${SC[1]}"]`);
+  const pegaL = { x: sLr.left + 12, y: sLr.y };
+  await press(pegaL); await glide(pegaL, { x: sRr.left + 22, y: sLr.y + 60 }); await m.waitForTimeout(800);
+  ok((await sSl()) === 0 && !(await faixa()), 'levou o cartão pra lista da direita (pego pela ponta, em cima dela): o quadro não anda');
+  await drop();
+  ok((await colIdsOf(SC[1])).includes(sL[0]), 'soltou: caiu na lista da direita, como sempre');
+  // (2) a foto: o cartão da lista da direita, pego no meio, arrastado até encostar na borda
+  await m.evaluate(() => { document.getElementById('backlog-columns-wrapper').scrollLeft = 0; }); await m.waitForTimeout(300);
+  const sR = await colIdsOf(SC[1]), sCr = await rect(`[data-bl-card="${sR[1]}"]`), pegaR = { x: sCr.x, y: sCr.y };
+  await press(pegaR);
+  await glide(pegaR, { x: pegaR.x + (sWr.right - sCr.right) - 2, y: pegaR.y + 50 }); await m.waitForTimeout(800);
+  const encostou = await m.evaluate(() => { const g = document.querySelector('.bl-ghost').getBoundingClientRect(); return Math.round(innerWidth - g.right); });
+  ok((await sSl()) === 0 && !(await faixa()) && encostou >= 0 && encostou <= 4, `o cartão encostado na borda (${encostou}px dela), como na foto: o quadro ainda não anda (dá pra soltar na lista da direita)`);
+  await glide({ x: pegaR.x + (sWr.right - sCr.right) - 2, y: pegaR.y + 50 }, { x: pegaR.x + (sWr.right - sCr.right) + 34, y: pegaR.y + 50 }, 4);
+  const sT = Date.now(), s1 = await sPlato(0), sDt = Date.now() - sT;
+  ok(s1 !== null && Math.abs(s1 - sPasso) <= 2 && await faixa(), `empurrou mais um pouco (o cartão passando da borda): a faixa aparece e o quadro anda UMA lista (${Math.round(s1 || 0)}px, em ${sDt} ms)`);
+  await foto(m, 'cel-quadro-beirada-andando.png');
+  const s2 = await sPlato(s1 || 0);
+  ok(s2 !== null && Math.abs(s2 - 2 * sPasso) <= 2, `ficou lá: segue andando, uma lista por vez (${Math.round(s2 || 0)}px), mostrando as listas que não apareciam`);
+  await glide({ x: pegaR.x + (sWr.right - sCr.right) + 34, y: pegaR.y + 50 }, { x: sWr.x + 40, y: pegaR.y + 50 }, 5); await m.waitForTimeout(450);
+  const s3 = await sSl(); await m.waitForTimeout(700);
+  ok(Math.abs((await sSl()) - s3) <= 2 && !(await faixa()), `puxou o cartão de volta: o quadro para (${Math.round(s3)}px)`);
+  const sAlvo = await m.evaluate(() => _dragState && _dragState.overColEl ? _dragState.overColEl.dataset.columnId : null);
+  await drop();
+  ok(!!sAlvo && SC.indexOf(sAlvo) >= 3 && (await colIdsOf(sAlvo)).includes(sR[1]), `soltou: o cartão foi direto pra ${SC.indexOf(sAlvo) + 1}ª lista, que não aparecia na tela quando ele pegou o cartão`);
+  await m.evaluate(() => { setBacklogZoom(1); document.getElementById('backlog-columns-wrapper').scrollLeft = 0; closeAllSheets(); });
   }
   await fim(errs.length ? '\nERROS DE PÁGINA: ' + errs.slice(0, 3).join(' | ') : '');
 })().catch((e) => { console.error('ERRO', e); process.exit(2); });

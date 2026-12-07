@@ -205,17 +205,19 @@ function fakeGeometry(w) {
   fire(s5, 'touchstart', [[X(0) + 120, Y(0) + 20]]); await sleep(460);
   await sleep(600);
   ok(W().scrollLeft === 0, 'segurou o cartão perto da borda direita, sem mexer: o quadro não anda (o dedo ainda não saiu do lugar)');
-  fire(s5, 'touchmove', [[330, Y(1)]]); await sleep(250);
-  ok(W().scrollLeft === 0 && !$('bl-edge').classList.contains('hidden'), 'dedo na beirada da direita: a faixa aparece, mas o quadro espera um instante');
+  fire(s5, 'touchmove', [[330, Y(1)]]); await sleep(220);
+  ok(W().scrollLeft === 0 && !$('bl-edge').classList.contains('hidden'), 'dedo na beirada da direita: a faixa aparece e o quadro espera um instante (0,3 s)');
   ok(w.eval('_dragState.overColEl.dataset.columnId') === cols[1], '...e o alvo já é a lista da beiradinha (a próxima), não a de 2 ou 3 pra frente');
-  await sleep(400);
-  ok(W().scrollLeft === 308, `parado lá (0,45 s): o quadro anda UMA lista (${W().scrollLeft}px)`);
-  await sleep(450);
-  ok(W().scrollLeft === 308, 'e não sai correndo: a próxima só depois de mais um tempo parado');
+  await sleep(330);
+  ok(W().scrollLeft === 308, `parado lá: o quadro anda UMA lista (${W().scrollLeft}px)`);
+  await sleep(500);
+  ok(W().scrollLeft === 616, `e segue andando enquanto o dedo fica lá, uma lista por vez (V40.56.3: "corra pro lado"; ${W().scrollLeft}px)`);
   fire(s5, 'touchmove', [[150, Y(1)]]); await sleep(30);
-  ok($('bl-edge').classList.contains('hidden') && w.eval('_dragState.overColEl.dataset.columnId') === cols[1], 'saiu da beirada: a faixa some e o alvo é a lista que está na tela');
+  ok($('bl-edge').classList.contains('hidden') && w.eval('_dragState.overColEl.dataset.columnId') === cols[2], 'saiu da beirada: a faixa some, o quadro para e o alvo é a lista que está na tela (a 3ª)');
+  await sleep(700);
+  ok(W().scrollLeft === 616, 'longe da beirada, o quadro não anda mais');
   fire(s5, 'touchend', []); await sleep(40);
-  ok(idsOf(cols[1]).includes(a3[0]), 'soltou: o cartão foi pra 2ª lista');
+  ok(idsOf(cols[2]).includes(a3[0]), 'soltou: o cartão foi direto pra 3ª lista, que não aparecia quando ele pegou o cartão');
   ok(w.eval('blStep()') === 308, '(o quadro anda a largura de uma lista mais o vão)');
 
   console.log('\nF) Sincronização do movimento:');

@@ -4451,7 +4451,7 @@ window.exportFazBackup = async function() {
         payload = JSON.stringify({
             signature: FAZ_BACKUP_SIGNATURE,
             app: 'Faz / TimeBlock',
-            version: 'v40.56.2',
+            version: 'v40.56.3',
             exportedAt: new Date().toISOString(),
             summary: fazDataSummary(data),
             data: data
@@ -4924,8 +4924,9 @@ function backlogSearchHits() { // { id da lista: quantos cartões aparecem }
 // CONSERTO (o "bug de mover entre as listas"): o quadro andava sozinho assim que o dedo (ou o meio do cartão ou da
 // lista arrastada) chegava a 36 px da borda, na hora e rápido (375 px/s). No 1½ a 2ª lista ficava justo nessa
 // beirada: o cartão solto "em cima" dela caía 2 ou 3 listas pra frente (STORIES, REELS), e a lista pega pelo nome
-// começava a andar antes de o dedo mexer. Agora (blEdgeStep) só o dedo conta, ele precisa ter saído uns 12 px do
-// lugar, ficar parado na beirada (30 px) 0,45 s, e o quadro anda uma lista por vez (a próxima, 0,9 s depois).
+// começava a andar antes de o dedo mexer. Agora (blEdgeStep) o dedo precisa ter saído uns 12 px do lugar, ficar na
+// beirada um instante, e o quadro anda uma lista por vez. V40.56.3: vale também o cartão (ou a lista) empurrado pra
+// fora da tela, e o quadro segue andando de lista em lista enquanto ele fica lá (0,3 s e depois a cada 0,55 s).
 // =====================================================
 var blView = 'board';      // 'boards' = a lista dos quadros; 'board' = um quadro aberto
 var blAddCol = null;       // a lista com o "Adicionar cartão" aberto
@@ -5385,7 +5386,7 @@ document.addEventListener('focusout', function(e) {
 // =====================================================
 const DRAG_LONGPRESS_MS = 400;
 const DRAG_MOVE_THRESHOLD = 8; // pixels antes de cancelar o long-press (era rolagem)
-const BL_EDGE_PX = 30, BL_EDGE_WAIT = 450, BL_EDGE_AGAIN = 900, BL_ARM_PX = 12;
+const BL_EDGE_PX = 30, BL_EDGE_WAIT = 300, BL_EDGE_AGAIN = 550, BL_ARM_PX = 12, BL_EDGE_OUT = 0.15; // V40.56.3: eram 450 e 900 ms, só pelo dedo
 let _dragState = null;
 
 function backlogDragOnTouchStart(e) {
@@ -5442,29 +5443,43 @@ function backlogDragBegin(card) {
         if (_dragState !== st) { clearInterval(st.edgeTimer); return; }
         if (!st.cardEl.isConnected) { backlogDragAbort(); return; } // a tela foi redesenhada no meio do arrasto
         const wrapper = document.getElementById('backlog-columns-wrapper');
-        blEdgeStep(st, st.lastX);
+        blEdgeStep(st, st.lastX, true); // V40.56.3: o dedo na beirada ou o cartão empurrado pra fora
         if (st.edgeY && st.overColEl && !st.zone) st.overColEl.scrollTop += st.edgeY * 6;
         const sl = wrapper ? wrapper.scrollLeft : 0;
         if (st.edgeY || sl !== st.sl) { st.sl = sl; backlogDragUpdateTarget(st.lastX, st.lastY); } // o dedo está parado, mas o que está embaixo dele mudou
     }, 16);
 }
 
-// V40.53.0: a beirada. Só o dedo conta (não o meio do cartão), ele precisa ter saído do lugar (armed), ficar parado na
-// beirada BL_EDGE_WAIT ms, e o quadro anda UMA lista; parado lá, anda a próxima BL_EDGE_AGAIN ms depois.
-// Devolve true quando mandou andar. Serve pro cartão (_dragState) e pra lista arrastada pelo nome (colDrag).
-function blEdgeStep(st, x) {
+// V40.53.0: a beirada. O dedo precisa ter saído do lugar (armed) e ficar na beirada BL_EDGE_WAIT ms; o quadro anda UMA
+// lista e, se continuar lá, a próxima BL_EDGE_AGAIN ms depois. Devolve true quando mandou andar. Serve pro cartão
+// (_dragState) e pra lista arrastada pelo nome (colDrag).
+// V40.56.3 (pedido dele em 07/12, 17h00, com a foto de um cartão arrastado até a borda com 2 listas na tela: "quando
+// arrasta pra borda lateral quero que corra pro lado pra poder mover direto pras listas que não aparecem"): o dedo na
+// faixa de 30 px continua valendo e, pro cartão (comCartao), também ele empurrado pra fora da tela, com uns 15% dele
+// já passando da borda. O cartão anda junto com o dedo, então isso não depende de onde ele foi pego: com 1 lista na
+// tela é arrastar uns 85 px pro lado; com 2, o da lista da direita uns 45 px. A lista arrastada pelo nome fica só com
+// o dedo: ela é larga e, trocando com a da direita, passa da borda sem querer ir além. Mais rápido (eram 0,45 s e
+// 0,9 s), e cada passo conta da lista de destino do passo anterior, mesmo com a rolagem ainda andando.
+function blEdgeStep(st, x, comCartao) {
     const w = document.getElementById('backlog-columns-wrapper');
     if (!w) return false;
     const wr = w.getBoundingClientRect();
-    const side = !st.armed ? 0 : x < wr.left + BL_EDGE_PX ? -1 : x > wr.right - BL_EDGE_PX ? 1 : 0;
+    let side = 0;
+    if (st.armed) {
+        side = x < wr.left + BL_EDGE_PX ? -1 : x > wr.right - BL_EDGE_PX ? 1 : 0;
+        const gr = comCartao && !side && st.ghost && st.ghost.isConnected ? st.ghost.getBoundingClientRect() : null;
+        if (gr && gr.width > 0) side = gr.right > wr.right + gr.width * BL_EDGE_OUT ? 1 : gr.left < wr.left - gr.width * BL_EDGE_OUT ? -1 : 0;
+    }
     blEdgeMark(side, wr);
-    if (side !== st.edgeSide) { st.edgeSide = side; st.edgeSince = Date.now(); st.edgeWait = BL_EDGE_WAIT; return false; }
+    if (side !== st.edgeSide) { st.edgeSide = side; st.edgeSince = Date.now(); st.edgeWait = BL_EDGE_WAIT; st.edgeTo = null; return false; }
     if (!side || Date.now() - st.edgeSince < st.edgeWait) return false;
     st.edgeSince = Date.now();
     st.edgeWait = BL_EDGE_AGAIN;
     const max = Math.max(0, w.scrollWidth - w.clientWidth);
-    const to = Math.max(0, Math.min(max, (blColIndexAt(w.scrollLeft) + side) * blStep()));
-    if (Math.abs(to - w.scrollLeft) < 2) return false;
+    const from = st.edgeTo != null && Math.abs(w.scrollLeft - st.edgeTo) > 2 ? st.edgeTo : w.scrollLeft; // a rolagem do passo anterior ainda não chegou
+    const to = Math.max(0, Math.min(max, (blColIndexAt(from) + side) * blStep()));
+    if (Math.abs(to - from) < 2) return false;
+    st.edgeTo = to;
     if (typeof w.scrollTo === 'function') w.scrollTo({ left: to, behavior: 'smooth' }); else w.scrollLeft = to;
     return true;
 }
@@ -5886,7 +5901,7 @@ function colDragTick() {
     if (!st) return;
     if (!st.press.isConnected || (st.colEl && !st.colEl.isConnected)) { colDragCancel(); return; } // redesenhou no meio
     if (!st.ghost) return;
-    blEdgeStep(st, st.x); // V40.53.0: pelo dedo, parado na beirada, uma lista por vez
+    blEdgeStep(st, st.x); // V40.53.0: pelo dedo na beirada, uma lista por vez (V40.56.3: mais rápido)
     const wrapper = document.getElementById('backlog-columns-wrapper'), sl = wrapper.scrollLeft;
     if (sl !== st.sl) { st.sl = sl; colDragTarget(); } // o dedo está parado, mas o que está embaixo dele mudou
 }

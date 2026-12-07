@@ -180,7 +180,9 @@ const longo = (n, tag) => { let s = (tag || 'Cartão') + ':'; const w = ['revisa
   // ======================================================================================================
   console.log('\nE) Versão:');
   const sw = fs.readFileSync(path.join(REPO, 'sw.js'), 'utf8');
-  ok(/const CACHE_NAME = 'timeblock-v40-56-2';/.test(sw) && /\/\/ V10\.72 - v40\.56\.2 /.test(sw) && /v40\.56\.2<\/div>/.test(idxSrc) && /v40\.56\.2<\/div>/.test(pcHtml) && /version: 'v40\.56\.2'/.test(appSrc), 'v40.56.2 (V10.72) no sw.js, nos dois selos e no app.js');
+  // (da V40.56.3 em diante, o número é o do sw.js: a suíte da versão nova confere qual é)
+  const vNum = ((sw.match(/const CACHE_NAME = 'timeblock-v(\d+-\d+-\d+)';/) || [])[1] || '').replace(/-/g, '.'), vRe = vNum.replace(/\./g, '\\.');
+  ok(/^40\.(56\.([2-9]|\d\d+)|5[7-9]\.\d+|[6-9]\d\.\d+)$/.test(vNum) && /\/\/ V10\.72 - v40\.56\.2 /.test(sw) && new RegExp(`v${vRe}<\\/div>`).test(idxSrc) && new RegExp(`v${vRe}<\\/div>`).test(pcHtml) && new RegExp(`version: 'v${vRe}'`).test(appSrc), `v${vNum} (da V40.56.2 em diante) no sw.js, nos dois selos e no app.js`);
   ok(/V10\.72 - v40\.56\.2 \(Pedido dele em 07\/12, 09h46/.test(sw), 'o comentário da V40.56.2 no sw.js');
   const errs = B.errors.filter((e) => !/Not implemented: (window\.(scrollTo|alert)|navigation)/.test(e));
   ok(!errs.length, 'nenhum erro no celular' + (errs.length ? ': ' + errs.slice(0, 2).join(' | ') : ''));

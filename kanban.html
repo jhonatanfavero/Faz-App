@@ -1045,7 +1045,7 @@
             </div>
             <div class="flex items-start gap-2">
                 <button id="f-done" type="button" class="ag-done hidden shrink-0 -ml-1 w-8 h-8 flex items-center justify-center hover:bg-emerald-50" aria-pressed="false"></button>
-                <textarea id="f-title" rows="1" maxlength="500" placeholder="Nome da tarefa" class="fx-name flex-1 min-w-0 resize-none outline-none"></textarea>
+                <textarea id="f-title" rows="1" maxlength="2000" placeholder="Nome da tarefa" class="fx-name flex-1 min-w-0 resize-none outline-none"></textarea>
             </div>
             <p id="f-status" class="hidden mt-1 text-[12.5px] font-semibold"></p>
             <p class="fx-sec">Detalhes</p>
@@ -1104,7 +1104,7 @@
                     <div id="f-mbs"></div>
                     <label class="fx-row fx-add">
                         <i class="ph-bold ph-plus fx-ic" aria-hidden="true"></i>
-                        <input id="f-mb-new" maxlength="200" placeholder="Adicionar item (Enter)" class="fx-ckin outline-none">
+                        <input id="f-mb-new" maxlength="2000" placeholder="Adicionar item (Enter)" class="fx-ckin outline-none">
                     </label>
                 </div>
             </div>
@@ -1119,7 +1119,7 @@
                 <div id="f-cards" class="flex flex-col gap-0.5"></div>
                 <div class="mt-0.5 flex items-center gap-2 pl-3 pr-1">
                     <i class="ph-bold ph-plus text-focus"></i>
-                    <input id="f-card-new" maxlength="200" autocomplete="off" placeholder="Novo cartão (Enter)" class="min-w-0 flex-1 text-sm outline-none py-2 bg-transparent">
+                    <input id="f-card-new" maxlength="2000" autocomplete="off" placeholder="Novo cartão (Enter)" class="min-w-0 flex-1 text-sm outline-none py-2 bg-transparent">
                     <button id="f-card-pull" type="button" aria-expanded="false" class="fx-mini shrink-0"><i class="ph ph-list-plus"></i>Puxar da Lista</button>
                 </div>
                 <div id="f-card-pick" class="hidden mt-1 p-2 rounded-xl border border-zinc-200 bg-zinc-50">
@@ -1414,7 +1414,7 @@
 </div>
 <div id="cal-pop" class="hidden fixed z-[80] w-64 bg-white border border-zinc-200 rounded-xl shadow-xl p-3" role="dialog" aria-label="Escolher o dia"></div>
 <!-- Selo de versão: o mesmo número do app do celular -->
-<div id="pc-version" class="fixed bottom-1 right-2 z-[5] text-[10px] text-zinc-400 font-mono pointer-events-none select-none">v40.56.1</div>
+<div id="pc-version" class="fixed bottom-1 right-2 z-[5] text-[10px] text-zinc-400 font-mono pointer-events-none select-none">v40.56.2</div>
 <!-- V40.25.0: aviso com Desfazer (embaixo à esquerda) depois de apagar, arquivar, mudar de lista ou mexer em várias coisas.
      z 45: fica atrás das janelas (z 50+). Some sozinho. -->
 <div id="undo-pill" class="hidden fixed bottom-5 left-5 z-[45] items-center gap-1.5 bg-zinc-900 text-white text-[13px] font-medium pl-4 pr-1.5 py-1.5 rounded-xl shadow-lg max-w-[min(520px,calc(100vw-40px))]" role="status" aria-live="polite">
@@ -3137,7 +3137,7 @@
         if (!footer) { S.composer = null; return; }
         S.composer = { col: colId, text: text || '' };
         footer.innerHTML = '<div class="bg-white border border-zinc-200 rounded-xl p-2 shadow-sm">' +
-            '<textarea class="composer-input w-full resize-none text-[13.5px] font-medium outline-none px-1 py-1 placeholder-zinc-400" rows="2" maxlength="500" placeholder="Nome da tarefa"></textarea>' +
+            '<textarea class="composer-input w-full resize-none text-[13.5px] font-medium outline-none px-1 py-1 placeholder-zinc-400" rows="2" maxlength="2000" placeholder="Nome da tarefa"></textarea>' +
             '<div class="flex items-center gap-2 mt-1">' +
             '<button class="composer-add bg-focus text-white text-xs font-semibold px-3 py-1.5 rounded-lg hover:opacity-90">Adicionar</button>' +
             '<button class="composer-cancel text-xs font-semibold text-zinc-500 px-2 py-1.5 rounded-lg hover:bg-zinc-100">Cancelar</button>' +
@@ -3912,7 +3912,7 @@
         if (!f) { closeTask(); return toast('Esse cartão não está mais na sublista.'); }
         var title = titleOrGoal(ed.goal); // V40.36.1: vazio com meta = nome da meta
         if (!title) { $('f-title').focus(); return toast('Dê um nome pro cartão.'); }
-        var c = Object.assign({}, f.c, { title: title.slice(0, 200), microblocks: normMbs(ed.mbs) });
+        var c = Object.assign({}, f.c, { title: title.slice(0, 2000), microblocks: normMbs(ed.mbs) });
         if (ed.tag && tagOf(ed.tag)) c.tagId = ed.tag; else delete c.tagId;
         if (ed.color) c.color = ed.color; else delete c.color;
         if (ed.goal !== ed.goal0) { if (goalKeep(ed.goal)) c.goalId = ed.goal; else delete c.goalId; } // V40.34.0
@@ -4140,7 +4140,7 @@
         $('f-mbs').innerHTML = S.editing.mbs.map(function (m, i) {
             return '<div class="fx-row fx-ckrow">' + CK_GRIP +
                 '<input type="checkbox" data-mb-done="' + i + '" aria-label="Feito"' + (m.done ? ' checked' : '') + '>' +
-                '<input data-mb-title="' + i + '" value="' + esc(m.title) + '" maxlength="200" aria-label="Item ' + (i + 1) + ' do checklist" class="fx-ckin outline-none' + (m.done ? ' done' : '') + '">' +
+                '<input data-mb-title="' + i + '" value="' + esc(m.title) + '" maxlength="2000" aria-label="Item ' + (i + 1) + ' do checklist" class="fx-ckin outline-none' + (m.done ? ' done' : '') + '">' +
                 '<button type="button" data-mb-del="' + i + '" class="fx-x" aria-label="Remover item"><i class="ph ph-x"></i></button>' +
                 '</div>';
         }).join('');
@@ -7196,7 +7196,7 @@
             if (!b || !isSub(b) || !v) return;
             if (subCards(b).length >= SUB_MAX) return toast('Uma sublista cabe até ' + SUB_MAX + ' cartões.');
             this.value = '';
-            await subSave(b, subCards(b).concat([{ id: subNewId(), title: v.slice(0, 200), done: false, microblocks: [] }]));
+            await subSave(b, subCards(b).concat([{ id: subNewId(), title: v.slice(0, 2000), done: false, microblocks: [] }]));
             renderSubCards();
         });
         $('f-card-pull').addEventListener('click', function () { cardPick($('f-card-pick').classList.contains('hidden')); });

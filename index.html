@@ -200,7 +200,7 @@
             </div>
 
             <div class="fx-body no-scrollbar">
-                <input type="text" id="task-input" class="fx-name" placeholder="Nome da tarefa" autocomplete="off" enterkeyhint="done" aria-label="Nome">
+                <textarea id="task-input" rows="1" maxlength="2000" class="fx-name" placeholder="Nome da tarefa" autocomplete="off" enterkeyhint="done" aria-label="Nome"></textarea>
 
                 <p class="fx-sec">Detalhes</p>
                 <div class="fx-card">
@@ -326,7 +326,7 @@
 
                     <div class="fx-body no-scrollbar">
                         <!-- Nome (sem emoji — decisão 1=c) -->
-                        <input type="text" id="backlog-input" class="fx-name" placeholder="Nome da tarefa" maxlength="60" autocomplete="off" aria-label="Nome da tarefa">
+                        <textarea id="backlog-input" rows="1" class="fx-name" placeholder="Nome da tarefa" maxlength="2000" autocomplete="off" enterkeyhint="next" aria-label="Nome da tarefa"></textarea>
 
                         <p class="fx-sec">Detalhes</p>
                         <div class="fx-card">
@@ -487,7 +487,7 @@
                         <button type="button" id="notes-form-more-btn" onclick="noteFormMore()" aria-label="Mais opções da nota" aria-haspopup="dialog" class="fx-more hidden"><i class="ph-bold ph-dots-three"></i></button>
                     </div>
                     <div class="fx-body col no-scrollbar">
-                        <input type="text" id="note-title-input" placeholder="Título (opcional)" autocomplete="off" aria-label="Título da nota" class="fx-name">
+                        <input type="text" id="note-title-input" maxlength="500" placeholder="Título (opcional)" autocomplete="off" aria-label="Título da nota" class="fx-name">
                         <div class="fx-card fx-notecard">
                             <textarea id="note-content-input" placeholder="Anote uma ideia, lembrete, observação..." rows="6" aria-label="Texto da nota" class="fx-area"></textarea>
                         </div>
@@ -1213,7 +1213,7 @@
                 <h3 id="edit-task-heading" class="fx-title">Editar tarefa</h3>
             </div>
             <div class="fx-body no-scrollbar">
-                <input type="text" id="edit-task-title" class="fx-name" placeholder="Nome" autocomplete="off" enterkeyhint="done" aria-label="Nome">
+                <textarea id="edit-task-title" rows="1" maxlength="2000" class="fx-name" placeholder="Nome" autocomplete="off" enterkeyhint="done" aria-label="Nome"></textarea>
                 <p class="fx-sec">Detalhes</p>
                 <div class="fx-card">
                     <button type="button" onclick="editPickTag()" aria-haspopup="dialog" class="fx-row">
@@ -1253,7 +1253,7 @@
             </div>
             <div class="fx-body no-scrollbar">
                 <p id="sub-card-from" class="fx-from"></p>
-                <input type="text" id="sub-card-title" maxlength="200" autocomplete="off" enterkeyhint="done" class="fx-name" aria-label="Nome do cartão">
+                <textarea id="sub-card-title" rows="1" maxlength="2000" autocomplete="off" enterkeyhint="done" class="fx-name" aria-label="Nome do cartão"></textarea>
                 <p class="fx-sec">Detalhes</p>
                 <div class="fx-card">
                     <button type="button" onclick="subCardPickTag()" aria-haspopup="dialog" class="fx-row">
@@ -1272,7 +1272,7 @@
                     <div id="sub-card-mbs"></div>
                     <label class="fx-row fx-ckrow">
                         <i class="ph-bold ph-plus fx-ic fx-addic" aria-hidden="true"></i>
-                        <input type="text" id="sub-card-mb-new" maxlength="200" autocomplete="off" enterkeyhint="enter" placeholder="Adicionar item" aria-label="Adicionar item ao checklist" class="fx-ckin" onkeypress="if(event.key==='Enter'){event.preventDefault();addSubCardMb();}">
+                        <input type="text" id="sub-card-mb-new" maxlength="2000" autocomplete="off" enterkeyhint="enter" placeholder="Adicionar item" aria-label="Adicionar item ao checklist" class="fx-ckin" onkeypress="if(event.key==='Enter'){event.preventDefault();addSubCardMb();}">
                     </label>
                 </div>
             </div>
@@ -1650,7 +1650,7 @@
         <!-- V40.5.1-fix9: badge de versão pra debug. Fica MUITO pequeno no canto inferior direito,
              permitindo verificar SEMPRE qual versão do app está rodando. Se aparecer 'fix9' mas
              user reclama de bug antigo = cache não atualizou. -->
-        <div class="absolute bottom-1 right-2 text-[8px] text-zinc-300 font-mono z-[5] pointer-events-none select-none">v40.56.1</div>
+        <div class="absolute bottom-1 right-2 text-[8px] text-zinc-300 font-mono z-[5] pointer-events-none select-none">v40.56.2</div>
 
     </div>
 

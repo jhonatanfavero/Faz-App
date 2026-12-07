@@ -917,5 +917,44 @@ const { abrir } = require('./apoio');
   ok(!(await qst()).exp, 'um toque só: continua fechado');
   await m.evaluate((ds) => { db = db.filter((b) => b.date !== ds); saveDb(); undoBarHide(); renderTimeline(); }, QD);
   }
+
+  // ======================================================================================================
+  { // V40.56.2 (pedido dele em 07/12): "deixa sem limite de caracteres pra preencher nos cartões"
+  console.log('\nR) Nome comprido no cartão: sem parar em 60 letras, e o campo cresce e quebra a linha (V40.56.2):');
+  const RD = '2030-08-07';
+  const nomeLongo = 'Ligar pro cliente da obra do loteamento e confirmar a medição final, as cópias das matrículas, o memorial descritivo e a data da vistoria com a prefeitura antes de mandar a proposta revisada com os valores novos';
+  const rid = await m.evaluate((t) => { closeAllSheets(); setTlDays(1); openListSheet(); const col = blCols()[0].id; const it = { id: 'bl_r562', title: t, tagId: null, microblocks: [], columnId: col }; backlogDb.push(it); saveBacklog(); renderBacklog(); openBacklogForm(it.id); return it.id; }, nomeLongo);
+  await m.waitForTimeout(500);
+  const medir = (id) => m.evaluate((id) => { const el = document.getElementById(id), lh = parseFloat(getComputedStyle(el).lineHeight) || 30; return { tag: el.tagName, len: el.value.length, h: el.clientHeight, sh: el.scrollHeight, sw: el.scrollWidth, cw: el.clientWidth, linhas: Math.round((el.clientHeight - 20) / lh), val: el.value }; }, id);
+  const r1 = await medir('backlog-input');
+  ok(r1.tag === 'TEXTAREA' && r1.len === nomeLongo.length && r1.sh <= r1.h + 2 && r1.sw <= r1.cw + 1 && r1.linhas >= 4, `a Ficha abre com o nome de ${nomeLongo.length} letras inteiro à vista, em ${r1.linhas} linhas (sem rolar pro lado)`);
+  await foto(m, 'cel-ficha-nome-comprido.png');
+  await m.evaluate(() => { const el = document.getElementById('backlog-input'); el.focus(); el.setSelectionRange(el.value.length, el.value.length); });
+  await m.keyboard.type(' e avisar o Anderson');
+  await m.waitForTimeout(200);
+  const r2 = await medir('backlog-input');
+  ok(r2.len === nomeLongo.length + 20 && r2.sh <= r2.h + 2 && r2.h >= r1.h, `digitando no fim: o nome continua crescendo (${r2.len} letras; até a V40.56.1 parava em 60) e o campo acompanha`);
+  await m.evaluate(() => { if (document.activeElement) document.activeElement.blur(); closeBacklogForm(true); closeAllSheets(); backlogDb = backlogDb.filter((x) => x.id !== 'bl_r562'); saveBacklog(); renderBacklog(); });
+  await m.waitForTimeout(400);
+  // o + da agenda: digitar um nome comprido e Enter
+  await m.evaluate((ds) => { agGoDate(ds); openSheetAt(600, 30, null, true, ds); }, RD);
+  await m.waitForTimeout(500);
+  await m.evaluate(() => { const el = document.getElementById('task-input'); el.value = ''; el.focus(); });
+  const nomeMais = 'Reunião com o pessoal da Qualitê pra fechar o cronograma das plantas, das anuências e do georreferenciamento';
+  await m.keyboard.type(nomeMais);
+  await m.waitForTimeout(200);
+  const r3 = await medir('task-input');
+  ok(r3.len === nomeMais.length && r3.sh <= r3.h + 2 && r3.linhas >= 2, `o + da agenda: o nome de ${nomeMais.length} letras quebra em ${r3.linhas} linhas, todo à vista`);
+  await foto(m, 'cel-mais-nome-comprido.png');
+  await m.keyboard.press('Enter');
+  await m.waitForTimeout(500);
+  const r4 = await m.evaluate(([ds, t]) => { const b = db.find((x) => x.date === ds && x.title === t); return b ? { id: b.id, nl: /\n/.test(b.title) } : null; }, [RD, nomeMais]);
+  ok(!!r4 && !r4.nl, 'Enter no nome: o bloco entra com o nome inteiro, sem quebra de linha');
+  // o Editar do bloco abre com o nome todo à vista
+  if (r4) { await m.evaluate((id) => openEditModal(id, { stopPropagation() {} }), r4.id); await m.waitForTimeout(450); }
+  const r5 = r4 ? await medir('edit-task-title') : null;
+  ok(!!r5 && r5.len === nomeMais.length && r5.sh <= r5.h + 2 && r5.linhas >= 2, `o Editar do bloco abre com o nome inteiro à vista (${r5 ? r5.linhas : 0} linhas)`);
+  await m.evaluate((ds) => { cancelEdit(); closeAllSheets(); db = db.filter((b) => b.date !== ds); saveDb(); undoBarHide(); renderTimeline(); }, RD);
+  }
   await fim(errs.length ? '\nERROS DE PÁGINA: ' + errs.slice(0, 3).join(' | ') : '');
 })().catch((e) => { console.error('ERRO', e); process.exit(2); });

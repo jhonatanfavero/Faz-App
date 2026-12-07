@@ -722,6 +722,8 @@ header.ag-slim { padding-bottom: 8px !important; padding-top: max(calc(env(safe-
 /* o nome grande (e, na rotina e na meta, o emoji ao lado) */
 .fx-name { display: block; width: 100%; min-width: 0; padding: 8px 2px 12px; font-size: 24px; line-height: 1.25; font-weight: 700; letter-spacing: -.02em; color: #18181b; background: transparent; border: 0; border-bottom: 1px solid #ececf0; border-radius: 0; outline: none; caret-color: var(--theme-color, #4f46e5); transition: border-color .15s; }
 .fx-name::placeholder { color: #c4c4cc; font-weight: 600; }
+/* V40.56.2: o nome do cartão é um textarea que cresce (o fxNameFit põe a altura): quebra a linha em vez de rolar pro lado */
+textarea.fx-name { resize: none; overflow: hidden; overflow-wrap: anywhere; white-space: pre-wrap; }
 .fx-name:focus { border-bottom-color: var(--theme-color, #4f46e5); }
 .fx-namerow { display: flex; align-items: center; gap: 12px; padding: 6px 0 12px; border-bottom: 1px solid #ececf0; transition: border-color .15s; }
 .fx-namerow:focus-within { border-bottom-color: var(--theme-color, #4f46e5); }

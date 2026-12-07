@@ -108,8 +108,8 @@ const EU = 'aaaaaaaa-1111-4111-8111-111111111111', ELA = 'bbbbbbbb-2222-4222-822
   ok(ids2.length === n0 + 2 && J(`backlogDb.find((x) => x.id === '${ids2[ids2.length - 1]}').title`) === 'Outro' && new Set(ids2).size === ids2.length, 'outro em seguida: id diferente, também no fim');
   ta.value = '   '; key(ta, 'Enter');
   ok(idsOf('col_mk1').length === n0 + 2, 'nome vazio: não cria nada');
-  ta.value = 'X'.repeat(80); key(ta, 'Enter');
-  ok(J(`backlogDb[backlogDb.length - 1].title.length`) === 60 && ta.getAttribute('maxlength') === '60', 'no máximo 60 letras, como a Ficha');
+  ta.value = 'X'.repeat(2100); key(ta, 'Enter');
+  ok(J(`backlogDb[backlogDb.length - 1].title.length`) === 2000 && ta.getAttribute('maxlength') === '2000', 'no máximo 2.000 letras, como a Ficha (V40.56.2: eram 60; 2.000 é o que a nuvem guarda)');
   ta.value = '<img src=x onerror=alert(1)>'; key(ta, 'Enter');
   const inj = J(`backlogDb[backlogDb.length - 1].id`);
   ok(!card(inj).querySelector('img') && T(card(inj).querySelector('.bl-cn')) === '<img src=x onerror=alert(1)>', 'nome com HTML aparece como texto');

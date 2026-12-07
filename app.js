@@ -16,7 +16,9 @@ let END_HOUR = storedEnd !== null ? parseInt(storedEnd) : 24;       // Padrão 2
 let TOTAL_MINS = (END_HOUR - START_HOUR) * 60;
 
 let currentRealMins = 0;
-let pendingIntent = null; 
+// V40.56.2: o teto de letras do texto de um cartão (nome e itens), que ninguém vê: o da nuvem (tarefas.title e blocos.title).
+const CARD_TXT_MAX = 2000;
+let pendingIntent = null;
 let selectedDur = 30;
 let showOnlyDelayed = false;
 // V2.0 - BLOCO 2
@@ -2214,7 +2216,7 @@ function drawSublist(el, b, heightPx, isSearching) {
         const moreHtml = more ? `<button onclick="toggleExpandBlock('${b.id}', event)" class="sub-more">+${more} ${more === 1 ? 'cartão' : 'cartões'}</button>` : '';
         const empty = !b.cards.length && !b.expanded ? `<p class="sub-empty">Vazia · arraste um bloco pra cá ou toque em <i class="ph ph-caret-down"></i></p>` : '';
         const extra = b.expanded ? `
-                <input type="text" id="sub-input-${b.id}" maxlength="200" placeholder="+ Adicionar cartão" class="sub-input microblock-input w-full rounded-md px-2 py-1.5 mt-1.5 text-[11px] font-medium outline-none border border-transparent" onkeypress="if(event.key==='Enter') addSublistCard('${b.id}', this, event)">
+                <input type="text" id="sub-input-${b.id}" maxlength="2000" placeholder="+ Adicionar cartão" class="sub-input microblock-input w-full rounded-md px-2 py-1.5 mt-1.5 text-[11px] font-medium outline-none border border-transparent" onkeypress="if(event.key==='Enter') addSublistCard('${b.id}', this, event)">
                 ${!b.cards.length ? `<p class="sub-empty">Ou arraste um bloco pra cá, ou agende um cartão da Lista e toque nesta sublista.</p>` : ''}
                 ${c.open && b.cards.length ? `<button onclick="sublistReturnOpen('${b.id}', event)" class="sub-return"><i class="ph ph-arrow-u-up-left"></i>${c.open === 1 ? 'Devolver o não feito pra Lista' : `Devolver os ${c.open} não feitos pra Lista`}</button>` : ''}
                 ${renderLinkedNotesSection(b, dark)}` : '';
@@ -2291,7 +2293,7 @@ window.addSublistCard = function(bid, inputEl, e) {
     const b = db.find(x => x.id === bid);
     if (!isSublist(b)) return;
     if (b.cards.length >= SUB_MAX) return showToast(`Uma sublista cabe até ${SUB_MAX} cartões.`);
-    b.cards.push({ id: subNewId(), title: t.slice(0, 200), done: false, microblocks: [] });
+    b.cards.push({ id: subNewId(), title: t.slice(0, CARD_TXT_MAX), done: false, microblocks: [] });
     subSyncDone(b);
     saveDb();
     renderTimeline();
@@ -2405,7 +2407,7 @@ window.addSubCardMb = function() {
     const inp = document.getElementById('sub-card-mb-new');
     const t = String(inp.value || '').trim();
     if (!subCardEdit || !t) return;
-    subCardEdit.mbs.push({ title: t.slice(0, 200), done: false });
+    subCardEdit.mbs.push({ title: t.slice(0, CARD_TXT_MAX), done: false });
     inp.value = '';
     renderSubCardMbs();
     inp.focus({ preventScroll: true });
@@ -2419,8 +2421,8 @@ window.saveSubCard = function() {
     const title = document.getElementById('sub-card-title').value.trim() || (sg ? String(sg.title || '').trim() : ''); // V40.36.1: vazio com meta = nome da meta
     if (!title) { document.getElementById('sub-card-title').focus({ preventScroll: true }); return showToast('Dê um nome pro cartão.'); }
     const pending = document.getElementById('sub-card-mb-new').value.trim(); // escreveu um item e não deu Enter: vale também
-    if (pending) ed.mbs.push({ title: pending.slice(0, 200), done: false });
-    f.card.title = title.slice(0, 200);
+    if (pending) ed.mbs.push({ title: pending.slice(0, CARD_TXT_MAX), done: false });
+    f.card.title = title.slice(0, CARD_TXT_MAX);
     if (ed.tagId) f.card.tagId = ed.tagId; else delete f.card.tagId;
     if (ed.color) f.card.color = ed.color; else delete f.card.color;
     if (goalKeep(ed.goalId)) f.card.goalId = ed.goalId; else delete f.card.goalId; // V40.34.0
@@ -4189,7 +4191,7 @@ window.closeSheet = window.closeAllSheets;
 
 window.commitIntent = () => {
     const g = goalById(goalKeep(selectedGoalId));
-    const title = input.value.trim() || (g ? String(g.title || '').trim() : ''); // V40.36.1: com meta escolhida, o nome pode ficar vazio (vale o da meta)
+    const title = (input.value.trim() || (g ? String(g.title || '').trim() : '')).slice(0, CARD_TXT_MAX); // V40.36.1: com meta escolhida, o nome pode ficar vazio (vale o da meta)
     if (!title) return;
     const slot = tlTakeSlot(); // V40.24.0: veio de uma faixa de vago oculto
     
@@ -4209,7 +4211,7 @@ window.commitIntent = () => {
 // V40.24.0: chip "Sublista" do botão +: a sublista vai pra mão (nome digitado ou "Sublista") e entra num Tempo Livre.
 window.commitSublistIntent = () => {
     const slot = tlTakeSlot();
-    const title = input.value.trim() || 'Sublista';
+    const title = (input.value.trim() || 'Sublista').slice(0, CARD_TXT_MAX);
     pendingIntent = { title: title, duration: selectedDur, theme: 'focus', tagId: selectedTagId, cards: [] };
     input.value = '';
     closeAllSheets();
@@ -4449,7 +4451,7 @@ window.exportFazBackup = async function() {
         payload = JSON.stringify({
             signature: FAZ_BACKUP_SIGNATURE,
             app: 'Faz / TimeBlock',
-            version: 'v40.56.1',
+            version: 'v40.56.2',
             exportedAt: new Date().toISOString(),
             summary: fazDataSummary(data),
             data: data
@@ -4671,7 +4673,7 @@ window.commitPeriodBlock = (periodId) => {
     let endMins = timeToMins(period.end);
     if (endMins <= startMins) endMins += 24 * 60; 
     
-    const title = input.value.trim() || period.name;
+    const title = (input.value.trim() || period.name).slice(0, CARD_TXT_MAX);
     
     const hasCollision = db.some(fb => fb.date === getActiveDateStr() && (startMins < fb.startMin + fb.duration && endMins > fb.startMin));
     if (hasCollision) {
@@ -5153,7 +5155,7 @@ function renderBacklogCard(item) {
 // ---- cada lista ----
 function blAddBtnHtml(colId) { return `<button type="button" class="bl-add" onclick="blAddOpen('${colId}')"><i class="ph-bold ph-plus" aria-hidden="true"></i>Adicionar cartão</button>`; }
 function blComposerHtml(colId) {
-    return `<div class="bl-comp"><textarea id="bl-add-input" rows="2" maxlength="60" autocomplete="off" placeholder="Nome do cartão" aria-label="Nome do cartão novo" oninput="blAddDraft['${colId}'] = this.value" onkeydown="blAddKey(event)">${escapeHtml(blAddDraft[colId] || '')}</textarea>` +
+    return `<div class="bl-comp"><textarea id="bl-add-input" rows="2" maxlength="2000" autocomplete="off" placeholder="Nome do cartão" aria-label="Nome do cartão novo" oninput="blAddDraft['${colId}'] = this.value" onkeydown="blAddKey(event)">${escapeHtml(blAddDraft[colId] || '')}</textarea>` +
         `<div class="bl-comp-row"><button type="button" class="bl-comp-ok" onclick="blAddCommit()">Adicionar</button>` +
         `<button type="button" class="bl-comp-x" data-voltar onclick="blAddClose()" aria-label="Fechar sem adicionar" title="Fechar"><i class="ph-bold ph-x"></i></button></div></div>`;
 }
@@ -5334,7 +5336,7 @@ window.blAddCommit = function() {
     const title = ta.value.replace(/\s+/g, ' ').trim();
     if (!title) { ta.value = ''; ta.focus(); return; }
     if (!backlogColumnsDb.some(c => c.id === colId)) { blAddClose(true); return; }
-    const item = { id: blNewId(), title: title.slice(0, 60), tagId: null, microblocks: [], columnId: colId };
+    const item = { id: blNewId(), title: title.slice(0, CARD_TXT_MAX), tagId: null, microblocks: [], columnId: colId };
     if (blSearchQ) blSearchKeep.add(item.id); // V40.39.0: criado durante a busca aparece mesmo sem bater com ela
     backlogDb.push(item);
     saveBacklog();
@@ -7233,12 +7235,38 @@ window.cancelPendingTask = () => {
     renderTimeline();
 }
 
-input.addEventListener('keypress', e => { if (e.key === 'Enter') commitPlus(); }); // V40.51.1: o Enter faz o mesmo que o botão (Tarefa, Descanso ou Sublista)
+// V40.56.2 (pedido dele em 07/12, 09h46: "deixa sem limite de caracteres pra preencher nos cartões"): o nome do cartão
+//   (o +, a tarefa das Listas, o Editar do bloco e o cartão da sublista) é um textarea que cresce e quebra a linha, como o
+//   do PC, sem os limites de 60 e 200 letras (o teto é o CARD_TXT_MAX, o da nuvem). O Enter continua fazendo o que fazia
+//   (ou só baixa o teclado) e quebra de linha não entra: o nome é uma linha só, que quebra na tela.
+function fxNameFit(el) {
+    if (!el || !el.isConnected || !el.getClientRects().length) return; // escondido: refaz quando aparecer (ResizeObserver)
+    el.style.height = 'auto';
+    const h = el.scrollHeight;
+    el.style.height = h ? h + 'px' : '';
+}
+function fxNameArea(el, onEnter) {
+    if (!el || el.tagName !== 'TEXTAREA' || el.dataset.fxArea) return;
+    el.dataset.fxArea = '1';
+    const enter = (e) => { e.preventDefault(); if (onEnter) onEnter(e); else el.blur(); };
+    el.addEventListener('keypress', (e) => { if (e.key === 'Enter' && !e.isComposing) enter(e); });
+    // teclado do celular que não manda o Enter como tecla: chega como "quebra de linha"
+    el.addEventListener('beforeinput', (e) => { if (e.inputType === 'insertLineBreak' || e.inputType === 'insertParagraph') enter(e); });
+    el.addEventListener('input', () => {
+        if (/[\r\n]/.test(el.value)) { const p = el.selectionStart; el.value = el.value.replace(/\r?\n/g, ' '); try { el.setSelectionRange(p, p); } catch (_) {} } // colou com quebra
+        fxNameFit(el);
+    });
+    // o app troca o nome pelo .value (abrir outro cartão, limpar): a altura acompanha
+    const nat = Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, 'value');
+    if (nat && nat.set) Object.defineProperty(el, 'value', { configurable: true, get() { return nat.get.call(this); },
+        set(v) { nat.set.call(this, String(v == null ? '' : v).replace(/\r?\n/g, ' ')); (window.requestAnimationFrame || setTimeout)(() => fxNameFit(el)); } });
+    if (window.ResizeObserver) { let w = 0; new ResizeObserver(() => { const cw = el.clientWidth; if (cw && cw !== w) { w = cw; fxNameFit(el); } }).observe(el); }
+    el.addEventListener('focus', () => fxNameFit(el));
+}
+fxNameArea(input, () => commitPlus()); // V40.51.1: o Enter faz o mesmo que o botão (Tarefa, Descanso ou Sublista)
 // V40.3.8: Enter no título da Lista NÃO salva mais — pula pro primeiro check (ou cria um).
 // Regra de Ouro #2: usar preventScroll pra evitar buraco branco no PWA Android.
-backlogInput.addEventListener('keypress', e => {
-    if (e.key !== 'Enter') return;
-    e.preventDefault();
+fxNameArea(backlogInput, () => {
     const title = backlogInput.value.trim();
     if (!title) return; // sem título, ignora silenciosamente
     
@@ -7253,6 +7281,8 @@ backlogInput.addEventListener('keypress', e => {
         if (firstMb) firstMb.focus({ preventScroll: true });
     }, 50);
 });
+fxNameArea(document.getElementById('edit-task-title')); // V40.56.2: Enter = pronto (baixa o teclado), como o "done" de antes
+fxNameArea(document.getElementById('sub-card-title'));
 
 // V2.0 - Função de tema (declarada antes da inicialização)
 window.applyThemeColor = function() {
@@ -7653,7 +7683,7 @@ window.saveEditTask = function() {
     const b = db.find(x => x.id === editingTaskId);
     const newTitle = document.getElementById('edit-task-title').value.trim();
     if(b && newTitle) {
-        b.title = newTitle;
+        b.title = newTitle.slice(0, CARD_TXT_MAX); // V40.56.2: o teto da nuvem
         b.tagId = editingTagId;
         if (editingColor) b.color = editingColor; else delete b.color; // V40.9.0
         if (!isSublist(b)) { if (goalKeep(editingGoalId)) b.goalId = editingGoalId; else delete b.goalId; } // V40.34.0
@@ -8809,7 +8839,7 @@ function scrollNewCheckIntoView(inputEl) {
 
 window.saveBacklogForm = function(quiet) { // V40.53.0: devolve o id (o Agendar da Ficha usa); quiet = sem o aviso
     const bg = goalById(goalKeep(currentBlGoalId));
-    const title = document.getElementById('backlog-input').value.trim() || (bg ? String(bg.title || '').trim() : ''); // V40.36.1: vazio com meta = nome da meta
+    const title = (document.getElementById('backlog-input').value.trim() || (bg ? String(bg.title || '').trim() : '')).slice(0, CARD_TXT_MAX); // V40.36.1: vazio com meta = nome da meta
     if (!title) { showToast('A tarefa precisa de um nome.'); return null; }
 
     syncBlMicroblocksFromDOM();
@@ -9776,7 +9806,7 @@ window.plusPickGoal = function () {
 // O botão do pé (e o Enter no nome).
 window.commitPlus = function () {
     const k = plusKind || 'task';
-    if (k === 'rest') return commitSpecialIntent(String(input.value || '').trim() || 'Descanso', 'rest');
+    if (k === 'rest') return commitSpecialIntent(String(input.value || '').trim().slice(0, CARD_TXT_MAX) || 'Descanso', 'rest');
     if (k === 'sub') return commitSublistIntent();
     if (!input.value.trim() && !goalById(goalKeep(selectedGoalId))) { showToast('Escreva o nome da tarefa ✏️'); return; }
     return commitIntent();

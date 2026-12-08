@@ -1002,5 +1002,57 @@ const { abrir } = require('./apoio');
   ok(!!sAlvo && SC.indexOf(sAlvo) >= 3 && (await colIdsOf(sAlvo)).includes(sR[1]), `soltou: o cartão foi direto pra ${SC.indexOf(sAlvo) + 1}ª lista, que não aparecia na tela quando ele pegou o cartão`);
   await m.evaluate(() => { setBacklogZoom(1); document.getElementById('backlog-columns-wrapper').scrollLeft = 0; closeAllSheets(); });
   }
+  // ======================================================================================================
+  { // V40.56.4 (print dele em 07/12, 19h40: o cartão empurrado pra direita na GJM, a última lista do quadro, com a faixa
+    // acesa e o quadro parado; ele achou que o celular não tinha atualizado): a faixa só acende do lado que ainda tem lista
+  console.log('\nT) Na última lista, a faixa da direita não acende; a da esquerda leva de volta (V40.56.4):');
+  await m.evaluate(() => { closeAllSheets(); openListSheet(); setBacklogZoom(2); });
+  await m.waitForTimeout(300);
+  // a última lista do quadro de teste começa vazia: duas tarefas de outra lista vão pra ela (a GJM do print tinha cartões)
+  await m.evaluate(() => {
+    const cs = blCols().map((c) => c.id), ult = cs[cs.length - 1], de = (x) => x.columnId || 'col_geral';
+    if (!backlogDb.some((x) => de(x) === ult)) {
+      const fonte = cs.slice(0, -1).reverse().find((c) => backlogDb.filter((x) => de(x) === c).length >= 2);
+      undoQuiet(() => { backlogDb.filter((x) => de(x) === fonte).slice(0, 2).forEach((x) => { x.columnId = ult; }); saveBacklog(); }); // (sem a barrinha do Desfazer na foto)
+      renderBacklog();
+    }
+    const w = document.getElementById('backlog-columns-wrapper'); w.scrollLeft = w.scrollWidth; document.querySelectorAll('.bl-col').forEach((x) => { x.scrollTop = 0; });
+  });
+  await m.waitForTimeout(700);
+  const TC = await m.evaluate(() => blCols().map((c) => c.id));
+  const tSl = () => m.evaluate(() => document.getElementById('backlog-columns-wrapper').scrollLeft);
+  const tMax = await m.evaluate(() => { const w = document.getElementById('backlog-columns-wrapper'); return w.scrollWidth - w.clientWidth; });
+  const tPasso = await m.evaluate(() => blStep()), tWr = await rect('#backlog-columns-wrapper');
+  const faixa = () => m.evaluate(() => !document.getElementById('bl-edge').classList.contains('hidden'));
+  const tEsq = () => m.evaluate(() => document.getElementById('bl-edge').classList.contains('left'));
+  ok(TC.length >= 4 && tMax > tPasso && Math.abs((await tSl()) - tMax) <= 2, `o quadro na última lista, com 2 na tela (${Math.round(await tSl())}px de ${Math.round(tMax)}; ${TC.length} listas)`);
+  // (1) o print: o cartão da última lista, pego no meio, empurrado uns 40% pra fora pela direita
+  const tIds = await colIdsOf(TC[TC.length - 1]), tCr = await rect(`[data-bl-card="${tIds[0]}"]`), tPega = { x: tCr.x, y: tCr.y };
+  const tFora = { x: tPega.x + (tWr.right - tCr.right) + Math.round(tCr.w * 0.4), y: tPega.y + 30 };
+  await press(tPega); await glide(tPega, tFora, 6);
+  let tAcendeu = false; { const t0 = Date.now(); while (Date.now() - t0 < 1500) { if (await faixa()) tAcendeu = true; await m.waitForTimeout(40); } }
+  const tSaiu = await m.evaluate(() => { const g = document.querySelector('.bl-ghost').getBoundingClientRect(); return Math.round((g.right - innerWidth) / g.width * 100); });
+  ok(!tAcendeu && Math.abs((await tSl()) - tMax) <= 2 && tSaiu >= 30, `o cartão ${tSaiu}% pra fora pela direita, na última lista (como no print): a faixa não acende e o quadro fica`);
+  await foto(m, 'cel-quadro-fim-sem-faixa.png');
+  // (2) dali, a beirada da esquerda: a faixa acende do lado esquerdo e o quadro volta uma lista
+  const tNaEsq = { x: tWr.left + 12, y: tFora.y };
+  await glide(tFora, tNaEsq, 8);
+  const tVolta = async (de, ms = 1600) => { const t0 = Date.now(); let prev = await tSl(); while (Date.now() - t0 < ms) { await m.waitForTimeout(40); const v = await tSl(); if (v < de - 2 && Math.abs(v - prev) < 0.5) return v; prev = v; } return null; };
+  const tAcesaEsq = (await faixa()) && (await tEsq());
+  const tV1 = await tVolta(tMax);
+  ok(tAcesaEsq && tV1 !== null && tV1 >= tMax - tPasso - 2 && Math.abs(tV1 - Math.round(tV1 / tPasso) * tPasso) <= 2, `levou o cartão pra beirada da esquerda: a faixa acende desse lado e o quadro volta UMA lista (${Math.round(tV1 || 0)}px)`);
+  // (3) de novo pra direita (agora tem lista desse lado): a faixa acende, o quadro anda até a última e lá ela apaga sem piscar
+  await glide(tNaEsq, { x: tWr.x, y: tFora.y }, 4); await m.waitForTimeout(150);
+  await glide({ x: tWr.x, y: tFora.y }, tFora, 6);
+  let tViu = false, tFimEm = null, tPiscou = false;
+  { const t0 = Date.now(); while (Date.now() - t0 < 2200) { const f = await faixa(), v = await tSl(); if (tFimEm === null) { if (f) tViu = true; if (Math.abs(v - tMax) <= 2) tFimEm = Date.now(); } else if (f && Date.now() - tFimEm > 80) tPiscou = true; await m.waitForTimeout(30); } }
+  ok(tViu && tFimEm !== null && !tPiscou, 'empurrado pra direita de novo (agora tem lista desse lado): a faixa acende, o quadro anda até a última e lá ela apaga e não volta a piscar');
+  // (4) soltou em cima da lista da esquerda: cai nela
+  await glide(tFora, { x: tWr.left + 80, y: tFora.y }, 6); await m.waitForTimeout(700);
+  ok(!(await faixa()) && Math.abs((await tSl()) - tMax) <= 2, 'no meio da lista da esquerda: sem faixa, o quadro parado');
+  await drop();
+  ok((await colIdsOf(TC[TC.length - 2])).includes(tIds[0]), 'soltou: o cartão foi pra penúltima lista, a que estava embaixo do dedo');
+  await m.evaluate(() => { setBacklogZoom(1); document.getElementById('backlog-columns-wrapper').scrollLeft = 0; closeAllSheets(); });
+  }
   await fim(errs.length ? '\nERROS DE PÁGINA: ' + errs.slice(0, 3).join(' | ') : '');
 })().catch((e) => { console.error('ERRO', e); process.exit(2); });

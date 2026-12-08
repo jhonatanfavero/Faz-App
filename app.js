@@ -4451,7 +4451,7 @@ window.exportFazBackup = async function() {
         payload = JSON.stringify({
             signature: FAZ_BACKUP_SIGNATURE,
             app: 'Faz / TimeBlock',
-            version: 'v40.56.3',
+            version: 'v40.56.4',
             exportedAt: new Date().toISOString(),
             summary: fazDataSummary(data),
             data: data
@@ -5460,23 +5460,28 @@ function backlogDragBegin(card) {
 // tela é arrastar uns 85 px pro lado; com 2, o da lista da direita uns 45 px. A lista arrastada pelo nome fica só com
 // o dedo: ela é larga e, trocando com a da direita, passa da borda sem querer ir além. Mais rápido (eram 0,45 s e
 // 0,9 s), e cada passo conta da lista de destino do passo anterior, mesmo com a rolagem ainda andando.
+// V40.56.4 (print dele em 07/12, 19h40: o cartão empurrado pra direita na GJM, a última lista do quadro, a faixa acesa
+// e o quadro parado; ele achou que o celular não tinha atualizado): a faixa só acende do lado em que o quadro ainda
+// anda. Na última lista (ou indo pra ela), a da direita não acende; na primeira, a da esquerda também não. Chegando no
+// fim com o dedo lá, ela apaga e não volta a piscar enquanto a rolagem termina (o st.edgeTo fica).
 function blEdgeStep(st, x, comCartao) {
     const w = document.getElementById('backlog-columns-wrapper');
     if (!w) return false;
     const wr = w.getBoundingClientRect();
-    let side = 0;
+    let want = 0;
     if (st.armed) {
-        side = x < wr.left + BL_EDGE_PX ? -1 : x > wr.right - BL_EDGE_PX ? 1 : 0;
-        const gr = comCartao && !side && st.ghost && st.ghost.isConnected ? st.ghost.getBoundingClientRect() : null;
-        if (gr && gr.width > 0) side = gr.right > wr.right + gr.width * BL_EDGE_OUT ? 1 : gr.left < wr.left - gr.width * BL_EDGE_OUT ? -1 : 0;
+        want = x < wr.left + BL_EDGE_PX ? -1 : x > wr.right - BL_EDGE_PX ? 1 : 0;
+        const gr = comCartao && !want && st.ghost && st.ghost.isConnected ? st.ghost.getBoundingClientRect() : null;
+        if (gr && gr.width > 0) want = gr.right > wr.right + gr.width * BL_EDGE_OUT ? 1 : gr.left < wr.left - gr.width * BL_EDGE_OUT ? -1 : 0;
     }
+    const max = Math.max(0, w.scrollWidth - w.clientWidth);
+    const from = st.edgeTo != null && Math.abs(w.scrollLeft - st.edgeTo) > 2 ? st.edgeTo : w.scrollLeft; // a rolagem do passo anterior ainda não chegou
+    const side = (want > 0 && from >= max - 2) || (want < 0 && from <= 2) ? 0 : want; // V40.56.4: só do lado que ainda tem lista
     blEdgeMark(side, wr);
-    if (side !== st.edgeSide) { st.edgeSide = side; st.edgeSince = Date.now(); st.edgeWait = BL_EDGE_WAIT; st.edgeTo = null; return false; }
+    if (side !== st.edgeSide) { st.edgeSide = side; st.edgeSince = Date.now(); st.edgeWait = BL_EDGE_WAIT; if (side || !want) st.edgeTo = null; return false; }
     if (!side || Date.now() - st.edgeSince < st.edgeWait) return false;
     st.edgeSince = Date.now();
     st.edgeWait = BL_EDGE_AGAIN;
-    const max = Math.max(0, w.scrollWidth - w.clientWidth);
-    const from = st.edgeTo != null && Math.abs(w.scrollLeft - st.edgeTo) > 2 ? st.edgeTo : w.scrollLeft; // a rolagem do passo anterior ainda não chegou
     const to = Math.max(0, Math.min(max, (blColIndexAt(from) + side) * blStep()));
     if (Math.abs(to - from) < 2) return false;
     st.edgeTo = to;

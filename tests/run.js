@@ -75,6 +75,7 @@ const SUITES = [
     ['V40.56.1: o cartão aberto na agenda do celular não fecha ao rolar nem ao ir pra outro dia, e abre e fecha com dois toques', 'test_v40561.js', [ROOT, DADOS]],
     ['V40.56.2: sem limite de letras nos cartões (até 2.000, o da nuvem) e o nome que quebra a linha no celular', 'test_v40562.js', [ROOT, DADOS]],
     ['V40.56.3: o cartão empurrado pra beirada faz o quadro correr pro lado, uma lista por vez', 'test_v40563.js', [ROOT, DADOS]],
+    ['V40.56.4: a faixa da beirada só acende do lado em que o quadro ainda anda', 'test_v40564.js', [ROOT, DADOS]],
     ['Texto digitado nunca vira HTML', 'test_injecao.js', [ROOT]],
 ];
 // A versão tem que ser a mesma no selo do celular, no selo do PC, no cache do service worker, no backup e no package.json.

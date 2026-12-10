@@ -183,6 +183,7 @@ server.storedSession = { access_token: 'tok', user: { id: UID, email: 'pessoa@te
   ok(visible('modal-task') && visible('f-sub-wrap') && !$('f-sub').checked && visible('f-mbs-wrap'), 'bloco novo tem a opção "Sublista"');
   $('f-sub').checked = true; $('f-sub').dispatchEvent(new w.Event('change', { bubbles: true }));
   ok(!visible('f-mbs-wrap'), 'marcar "Sublista" esconde a checklist');
+  $('f-dur').value = '30'; $('f-dur').dispatchEvent(new w.Event('change', { bubbles: true })); // V40.56.5: o padrão virou 5 min (numa linha só, sem o botão; clicar nela põe a tarefa, ver test_v40565)
   $('f-title').value = '';
   click($('f-save'));
   await waitFor(() => server.alive('blocos', UID).some((b) => b.title === 'Sublista' && Array.isArray(b.cards)));

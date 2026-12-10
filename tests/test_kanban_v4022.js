@@ -134,10 +134,11 @@ server.storedSession = { access_token: 'tok', user: { id: UID, email: 'pessoa@te
   ok($('ag-compact').textContent.trim() === 'Mostrar vagos' && $('ag-compact').getAttribute('aria-pressed') === 'true' && $('ag-compact').classList.contains('ag-filter-on') && w.localStorage.getItem('faz_pc_ag_compact') === '1', 'o botão vira "Mostrar vagos" e a escolha fica guardada no computador');
   click(strips[1]);
   ok(visible('modal-task') && $('f-start').value === '13:00' && $('f-date').value === DAY, 'clicar na faixa 13:00–15:25 abre um bloco novo às 13:00');
+  $('f-dur').value = '30'; $('f-dur').dispatchEvent(new w.Event('change', { bubbles: true })); // V40.56.5: o padrão virou 5 min; aqui o almoço tem 30
   $('f-title').value = 'Almoço com cliente'; click($('f-save'));
   await waitFor(() => server.alive('blocos', UID).some((b) => b.title === 'Almoço com cliente'));
   const novo = server.alive('blocos', UID).find((b) => b.title === 'Almoço com cliente');
-  ok(novo.date === DAY && novo.start_min === 780 && novo.duration === 30, 'criado às 13:00 de quarta (30 min)');
+  ok(novo.date === DAY && novo.start_min === 780 && novo.duration === 30, 'criado às 13:00 de quarta (30 min, escolhidos)');
   await waitFor(() => [...d.querySelectorAll('#ag-timeline .ag-cgap')].length === 4 && d.querySelectorAll('#ag-timeline .ag-cgap')[1].textContent.includes('13:30–15:25'));
   ok(d.querySelectorAll('#ag-timeline .ag-cgap')[1].textContent.includes('13:30–15:25· livre 1h 55m'), 'a faixa encolhe pro que sobrou (13:30–15:25)');
   // tarefa na mão: a faixa coloca a tarefa no começo do vago

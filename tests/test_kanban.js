@@ -475,7 +475,7 @@ server.storedSession = { access_token: 'tok', user: { id: UID, email: 'pessoa@te
     click($('f-cancel'));
     click(d.querySelector('#ag-cols [data-add-day="2026-11-20"]'));
     const st20 = toMin($('f-start').value);
-    ok(visible('modal-task') && $('f-title').value === '' && $('f-title').placeholder === 'Nome do compromisso' && $('f-date').value === '2026-11-20' && st20 >= 420 && !overlap('2026-11-20', st20, 30) && $('f-dur').value === '30', `"Adicionar bloco" abre o cartão novo no dia clicado, no primeiro horário livre (${$('f-start').value}), com 30m`);
+    ok(visible('modal-task') && $('f-title').value === '' && $('f-title').placeholder === 'Nome do compromisso' && $('f-date').value === '2026-11-20' && st20 >= 420 && !overlap('2026-11-20', st20, 5) && $('f-dur').value === '5', `"Adicionar bloco" abre o cartão novo no dia clicado, no primeiro horário livre (${$('f-start').value}), com 5m (V40.56.5; eram 30m)`);
     ok(!visible('f-done') && !visible('f-delete') && !visible('f-archive') && !visible('f-tolist') && !visible('f-schedule') && !visible('f-hand') && $('f-save').textContent === 'Criar bloco', 'o cartão novo só tem Cancelar e "Criar bloco"');
     click($('f-save'));
     ok(visible('modal-task') && /Dê um nome pro bloco/.test($('toast').textContent), 'sem nome não cria');

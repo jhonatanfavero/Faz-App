@@ -125,7 +125,9 @@ const ok = (c, m) => { if (c) { pass++; console.log('  ✅', m); } else { fail++
 
   console.log('\nC) Versão:');
   const sw = fs.readFileSync(path.join(REPO, 'sw.js'), 'utf8');
-  ok(/const CACHE_NAME = 'timeblock-v40-56-4';/.test(sw) && /\/\/ V10\.74 - v40\.56\.4 /.test(sw) && /v40\.56\.4<\/div>/.test(fs.readFileSync(path.join(REPO, 'index.html'), 'utf8')) && /v40\.56\.4<\/div>/.test(fs.readFileSync(path.join(REPO, 'kanban.html'), 'utf8')) && /version: 'v40\.56\.4'/.test(app), 'v40.56.4 (V10.74) no sw.js, nos dois selos e no app.js');
+  // (da V40.56.5 em diante, o número é o do sw.js: a suíte da versão nova confere qual é)
+  const vNum = ((sw.match(/const CACHE_NAME = 'timeblock-v(\d+-\d+-\d+)';/) || [])[1] || '').replace(/-/g, '.'), vRe = vNum.replace(/\./g, '\\.');
+  ok(/^40\.(56\.([4-9]|\d\d+)|5[7-9]\.\d+|[6-9]\d\.\d+)$/.test(vNum) && /\/\/ V10\.74 - v40\.56\.4 /.test(sw) && new RegExp(`v${vRe}<\\/div>`).test(fs.readFileSync(path.join(REPO, 'index.html'), 'utf8')) && new RegExp(`v${vRe}<\\/div>`).test(fs.readFileSync(path.join(REPO, 'kanban.html'), 'utf8')) && new RegExp(`version: 'v${vRe}'`).test(app), `v${vNum} (da V40.56.4 em diante) no sw.js, nos dois selos e no app.js`);
   ok(/V10\.74 - v40\.56\.4 \(Print dele em 07\/12, 19h40/.test(sw), 'o comentário da V40.56.4 no sw.js');
   const errs = B.errors.filter((e) => !/Not implemented: (window\.(scrollTo|alert)|navigation)/.test(e));
   ok(!errs.length, 'nenhum erro no celular' + (errs.length ? ': ' + errs.slice(0, 2).join(' | ') : ''));

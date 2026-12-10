@@ -1414,7 +1414,7 @@
 </div>
 <div id="cal-pop" class="hidden fixed z-[80] w-64 bg-white border border-zinc-200 rounded-xl shadow-xl p-3" role="dialog" aria-label="Escolher o dia"></div>
 <!-- Selo de versão: o mesmo número do app do celular -->
-<div id="pc-version" class="fixed bottom-1 right-2 z-[5] text-[10px] text-zinc-400 font-mono pointer-events-none select-none">v40.56.4</div>
+<div id="pc-version" class="fixed bottom-1 right-2 z-[5] text-[10px] text-zinc-400 font-mono pointer-events-none select-none">v40.56.5</div>
 <!-- V40.25.0: aviso com Desfazer (embaixo à esquerda) depois de apagar, arquivar, mudar de lista ou mexer em várias coisas.
      z 45: fica atrás das janelas (z 50+). Some sozinho. -->
 <div id="undo-pill" class="hidden fixed bottom-5 left-5 z-[45] items-center gap-1.5 bg-zinc-900 text-white text-[13px] font-medium pl-4 pr-1.5 py-1.5 rounded-xl shadow-lg max-w-[min(520px,calc(100vw-40px))]" role="status" aria-live="polite">
@@ -3945,7 +3945,7 @@
     // sugere o primeiro livre: hoje a partir de agora; outro dia, do começo do dia.
     function openNewBlock(day, st) {
         day = isYmd(day) ? day : todayStr();
-        var dur = 30; // mesma duração inicial do app
+        var dur = 5; // V40.56.5: 5 min, como o + do celular (eram 30; pedido dele em 10/12)
         var start = st == null ? suggestStart(day, dur) : Math.max(0, Math.min(Math.round(st), 1440 - dur));
         openCard('blocos', null, { title: '', date: day, start_min: start, duration: dur, tag_id: null, microblocks: [], color: null, type: 'focus' });
         S.editing.timeTouched = st != null; // horário clicado na régua não é trocado sozinho ao mudar o dia
@@ -3959,7 +3959,7 @@
         var title = $('f-title').value.trim() || (per ? per.name : asSub ? 'Sublista' : titleOrGoal(ed.goal)); // V40.36.1: vazio com meta = nome da meta; V40.41.0: com período = nome dele
         if (!title) { $('f-title').focus(); return toast('Dê um nome pro bloco.'); }
         var dur = parseInt($('f-dur').value, 10), day = $('f-date').value, st = parseClock($('f-start').value);
-        if (!Number.isFinite(dur) || dur <= 0) dur = 30;
+        if (!Number.isFinite(dur) || dur <= 0) dur = 5;
         if (!isYmd(day) || st === null) return toast('Confira o dia e o horário.');
         if (per && hits(dayOthers(day, null), st, dur)) return toast('Conflito! O período se sobrepõe a outro bloco.', 4000); // como no celular: não empurra pra outro horário
         var slot = per ? st : freeSlot(day, st, dur);

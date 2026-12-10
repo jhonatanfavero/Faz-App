@@ -18,8 +18,11 @@ let TOTAL_MINS = (END_HOUR - START_HOUR) * 60;
 let currentRealMins = 0;
 // V40.56.2: o teto de letras do texto de um cartão (nome e itens), que ninguém vê: o da nuvem (tarefas.title e blocos.title).
 const CARD_TXT_MAX = 2000;
+// V40.56.5: a duração que o + da agenda mostra num cartão novo (pedido dele em 10/12: "hoje por padrao está 30 min
+// selecionado quando cria o cartão na agenda, deixa ele com 5 min por padrao"). O PC usa a mesma no Novo bloco.
+const DUR_NOVO = 5;
 let pendingIntent = null;
-let selectedDur = 30;
+let selectedDur = DUR_NOVO;
 let showOnlyDelayed = false;
 // V2.0 - BLOCO 2
 let showOnlyCompleted = false;
@@ -3861,13 +3864,15 @@ window.openSheet = (keep) => {
     
     // V40.51.1: voltando do Período inteiro ou da Config (o ← de lá chama openSheet(true)), fica o que já estava escolhido.
     // Aberto de novo (o +, os 2 toques), começa sem tag, sem meta e como Tarefa; o nome e a duração ficam (o rascunho).
+    // V40.56.5: sem nome escrito (cartão novo), a duração volta pros 5 min (DUR_NOVO), mesmo que o último tenha sido outra.
     if (keep !== true) {
         selectedTagId = null;
         selectedGoalId = null; // V40.34.0
         plusKind = 'task';
+        if (!input.value.trim()) selectedDur = DUR_NOVO;
     }
     const durs = [...sheet.querySelectorAll('.sheet-dur-btn')].map(b => parseInt(b.dataset.time));
-    if (durs.length && !durs.includes(selectedDur)) selectedDur = 30; // veio de outro lugar (tarefa da Lista, rotina...): o + mostra o que vai usar
+    if (durs.length && !durs.includes(selectedDur)) selectedDur = DUR_NOVO; // veio de outro lugar (tarefa da Lista, rotina...): o + mostra o que vai usar
     renderTagSelector();
     syncDurButtons(selectedDur);
     plusSync();
@@ -4451,7 +4456,7 @@ window.exportFazBackup = async function() {
         payload = JSON.stringify({
             signature: FAZ_BACKUP_SIGNATURE,
             app: 'Faz / TimeBlock',
-            version: 'v40.56.4',
+            version: 'v40.56.5',
             exportedAt: new Date().toISOString(),
             summary: fazDataSummary(data),
             data: data

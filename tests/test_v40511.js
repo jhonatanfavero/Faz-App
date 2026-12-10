@@ -46,7 +46,7 @@ const T = (el) => (el ? el.textContent.replace(/\s+/g, ' ').trim() : '');
   ok(hb.length === 2 && hb[0].getAttribute('data-voltar') === 'fechar' && hb[0].getAttribute('onclick') === 'closeAllSheets()' && !!hb[0].querySelector('.ph-x') && T($('plus-title')) === 'Novo bloco', 'em cima: o X (o voltar toca nele) e "Novo bloco"');
   ok(hb[1].getAttribute('onclick') === 'openConfigSheet()' && T(hb[1]) === '' && hb[1].getAttribute('aria-label') === 'Configurações' && !!hb[1].querySelector('.ph-gear') && sh.querySelectorAll('button[onclick="openConfigSheet()"]').length === 1, '... e a engrenagem (sem texto, com o nome pra leitor de tela), uma vez só');
   ok($('task-input').classList.contains('fx-name') && $('task-input').placeholder === 'Nome da tarefa' && d.activeElement !== $('task-input'), 'o nome grande ("Nome da tarefa"), sem foco ao abrir (o teclado não sobe sozinho, V40.47.1)');
-  ok(kinds().map(T).join() === 'Tarefa,Descanso,Sublista' && kindOn() === 'task' && durs().map(T).join() === '5m,10m,15m,30m,45m,1h' && durOn() === '30', 'Tipo: Tarefa | Descanso | Sublista (Tarefa marcada); Duração: 5m 10m 15m 30m 45m 1h (30 marcada)');
+  ok(kinds().map(T).join() === 'Tarefa,Descanso,Sublista' && kindOn() === 'task' && durs().map(T).join() === '5m,10m,15m,30m,45m,1h' && durOn() === '5', 'Tipo: Tarefa | Descanso | Sublista (Tarefa marcada); Duração: 5m 10m 15m 30m 45m 1h (5 marcada, V40.56.5; era 30)');
   ok(T($('plus-tag-val')) === 'Nenhuma' && !$('plus-tag-val').classList.contains('on') && !hid('plus-per-row') && T($('plus-per-sub')) === 'Madrugada, Manhã, Tarde, Noite', 'Tag "Nenhuma" (apagado) e o Período inteiro com os nomes: "' + T($('plus-per-sub')) + '"');
   ok(hid('goal-pick-new-wrap'), 'sem meta nenhuma criada, a linha Meta some (como antes)');
   ok(btn() === 'Inserir na Agenda' && $('commit-intent-btn').classList.contains('fx-save') && !!$('commit-intent-btn').closest('.fx-foot'), 'no pé: "Inserir na Agenda"');
@@ -57,11 +57,13 @@ const T = (el) => (el ? el.textContent.replace(/\s+/g, ' ').trim() : '');
 
   console.log('\nB) Duração:');
   d.querySelector('.sheet-dur-btn[data-time="45"]').click(); await tick();
-  ok(durOn() === '45' && J('selectedDur') === 45 && d.querySelector('.sheet-dur-btn[data-time="45"]').getAttribute('aria-pressed') === 'true' && d.querySelector('.sheet-dur-btn[data-time="30"]').getAttribute('aria-pressed') === 'false', 'tocar em 45m marca ele (e desmarca o 30)');
-  ev('closeAllSheets()'); await tick(); ev('openSheet()'); await tick();
-  ok(durOn() === '45' && J('selectedDur') === 45, 'fechar e abrir: continua 45m (o + guarda o rascunho)');
+  ok(durOn() === '45' && J('selectedDur') === 45 && d.querySelector('.sheet-dur-btn[data-time="45"]').getAttribute('aria-pressed') === 'true' && d.querySelector('.sheet-dur-btn[data-time="5"]').getAttribute('aria-pressed') === 'false', 'tocar em 45m marca ele (e desmarca o 5)');
+  $('task-input').value = 'Rascunho'; ev('closeAllSheets()'); await tick(); ev('openSheet()'); await tick();
+  ok(durOn() === '45' && J('selectedDur') === 45 && $('task-input').value === 'Rascunho', 'fechar e abrir com um nome escrito: continua 45m (o + guarda o rascunho)');
+  $('task-input').value = ''; ev('closeAllSheets()'); await tick(); ev('openSheet()'); await tick();
+  ok(durOn() === '5' && J('selectedDur') === 5, 'sem nome (cartão novo): volta pros 5m (V40.56.5)');
   ev('closeAllSheets(); selectedDur = 90; openSheet();'); await tick();
-  ok(durOn() === '30' && J('selectedDur') === 30, 'vindo de outro lugar com 90 min (tarefa da Lista, rotina): o + mostra e usa 30m, não um valor escondido');
+  ok(durOn() === '5' && J('selectedDur') === 5, 'vindo de outro lugar com 90 min (tarefa da Lista, rotina): o + mostra e usa 5m, não um valor escondido');
   ev('closeAllSheets()'); await tick();
 
   console.log('\nC) Tag e Meta pela folha:');
